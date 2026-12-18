@@ -22,6 +22,10 @@ namespace EBoyTerminal {
 
         public LuaMachineState State => m_host.State;
 
+        // 只保留已注册的名称。编辑时无需访问脚本全局表或执行玩家代码。
+        internal IReadOnlyDictionary<string, string[]> TerminalMembers { get; private set; }
+            = new Dictionary<string, string[]>();
+
         /// <summary>重新编译脚本并保持停止/待运行状态；不会在 Load 或保存时同步执行玩家代码。</summary>
         public void ReloadFromSource(string source) {
             m_sourceText = source ?? string.Empty;
@@ -54,6 +58,9 @@ namespace EBoyTerminal {
                     }
                 }
             }
+            var members = context.SubTables.ToDictionary(pair => $"terminal.{pair.Key}", pair => pair.Value.Keys.ToArray());
+            members.Add("terminal", context.Root.Keys.Concat(context.SubTables.Keys).ToArray());
+            TerminalMembers = members;
             m_host.RegisterApiTable("terminal", context.Root, context.SubTables);
         }
 

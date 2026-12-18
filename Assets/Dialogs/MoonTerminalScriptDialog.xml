@@ -33,6 +33,19 @@
 		<CanvasWidget Name="CodePanel" Size="Infinity, Infinity" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 			<RectangleWidget OutlineColor="0, 0, 0, 0" FillColor="0, 0, 0, 102" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Size="Infinity, Infinity"/>
 			<LuaCodeBoxWidget xmlns="runtime-namespace:EBoyTerminal" Name="ScriptText" Color="255, 255, 255, 255" Margin="12, 8" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" MaximumLength="32768"/>
+			<CanvasWidget Name="CompletionPanel" IsVisible="false" ClampToBounds="true">
+				<RectangleWidget FillColor="21, 28, 37, 255" OutlineColor="78, 104, 122, 255" OutlineThickness="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+				<StackPanelWidget Direction="Vertical" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="3, 3">
+					<ScrollPanelWidget Name="CompletionScroll" Direction="Vertical" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+						<StackPanelWidget Name="CompletionChoices" Direction="Vertical" HorizontalAlignment="Stretch" VerticalAlignment="Near"/>
+					</ScrollPanelWidget>
+					<CanvasWidget Name="CompletionDivider" Size="Infinity, 1" Margin="0, 3">
+						<RectangleWidget FillColor="63, 82, 97, 255" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+					</CanvasWidget>
+					<LabelWidget Name="CompletionSignature" WordWrap="true" Color="164, 223, 255, 255" Margin="10, 4" HorizontalAlignment="Stretch"/>
+					<LabelWidget Name="CompletionHelp" WordWrap="true" Color="187, 204, 214, 255" Margin="10, 4" HorizontalAlignment="Stretch"/>
+				</StackPanelWidget>
+			</CanvasWidget>
 		</CanvasWidget>
 		<CanvasWidget Size="Infinity, 28" HorizontalAlignment="Stretch" VerticalAlignment="Near">
 			<RectangleWidget OutlineColor="0, 0, 0, 0" FillColor="0, 0, 0, 102" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Size="Infinity, Infinity"/>

@@ -4,6 +4,7 @@ using Game;
 using SCIENEW;
 using SCIENEW.Utils;
 using EBoyTerminal.Runtime;
+using EBoyTerminal.Editor;
 
 namespace EBoyTerminal {
     public class MoonTerminalScriptDialog : Dialog {
@@ -23,6 +24,7 @@ namespace EBoyTerminal {
         LuaMachineState m_previousLuaState = LuaMachineState.Stopped;
 
         CodeBoxWidget m_scriptText;
+        readonly LuaCompletionPopup m_completion;
 
         LabelWidget m_titleWidget;
 
@@ -79,6 +81,8 @@ namespace EBoyTerminal {
             m_scriptText.Text = m_savedText;
             m_scriptText.ClearUndoHistory();
             m_scriptText.TextChanged += OnScriptTextChanged;
+            m_completion = new LuaCompletionPopup(Children.Find<CanvasWidget>("CompletionPanel"),
+                m_scriptText, LuaCompletionCatalog.ForTerminal(component.LuaScriptHost));
             m_scriptText.HasFocus = true;
             m_outputText.Font = IndustrialModLoader.PixelFont;
             m_outputText.FontScale = 1f;
@@ -101,8 +105,12 @@ namespace EBoyTerminal {
         }
 
         public override void Update() {
+            bool dismissedCompletion = m_completion.Update();
             if (!m_component.IsPowered) {
                 CloseDueToPowerLoss();
+                return;
+            }
+            if (dismissedCompletion) {
                 return;
             }
             if (Input.Cancel || m_closeButton.IsClicked) {

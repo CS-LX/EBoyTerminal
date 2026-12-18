@@ -5,7 +5,7 @@ namespace EBoyTerminal.Runtime;
 
 /// <summary>MoonSharp Lua 解释器封装；由 <see cref="ComponentLuaScriptHost"/> 按实体持有实例。</summary>
 public sealed class LuaScriptHost {
-    const string ModuleRoot = "Lua";
+    internal const string ModuleRoot = "Lua";
 
     readonly LuaMachine m_machine = new();
     readonly Dictionary<string, DynValue> m_loadedModules = new();
@@ -163,7 +163,7 @@ public sealed class LuaScriptHost {
         return false;
     }
 
-    static bool TryReadModuleAsset(string assetPath, out string source) {
+    internal static bool TryReadModuleAsset(string assetPath, out string source) {
         source = string.Empty;
         try {
             string? content = ContentManager.Get<string>(assetPath, ".lua", false);

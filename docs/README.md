@@ -50,5 +50,6 @@
 | `Blocks/MoonTerminalBlock.cs` | 月之终端占位方块（箱子外观 + 铁块属性） |
 | `Widgets/CodeBoxWidget.cs` | 通用代码编辑框（行号、滚动、可选语法高亮） |
 | `Widgets/LuaCodeBoxWidget.cs` | Lua 语法高亮版 `CodeBoxWidget` |
+| `Editor/` | 月之终端的成员补全、参数提示和候选插入。见[使用与维护](共通API与自动化路线图.md#p1-月之终端代码提示) |
 | `Dialogs/MoonTerminalScriptDialog.cs` | 终端脚本编辑对话框 |
 | `EBoyTerminal.csv` | 方块数据表（宿主 `BlocksManager.LoadBlocksData`） |

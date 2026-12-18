@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using EBoyTerminal.Api;
+using EBoyTerminal.Runtime;
+using Game;
+
+namespace EBoyTerminal.Editor;
+
+internal enum LuaSymbolKind { Module, Function, Value, Literal }
+
+internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Arguments = null,
+    TerminalApiMethod? Method = null) {
+    public string Signature(int active = -1, bool compact = false) {
+        if (Kind != LuaSymbolKind.Function) {
+            return Name;
+        }
+        var names = compact && Method != null ? Method.Parameters.Select(p => ParameterText(p, true)) : Arguments;
+        string parameters = names == null ? "..." : string.Join(", ",
+            names.Select((value, i) => i == active ? $"[{value}]" : value));
+        string result = compact || Method == null || Method.ReturnType == typeof(void)
+            ? "" : $" -> {TypeName(Method.ReturnType)}";
+        return $"{Name}({parameters}){result}";
+    }
+
+    static string TypeName(Type type) => type == typeof(int[]) ? "int[]" : type == typeof(int) ? "int"
+        : type == typeof(bool) ? "boolean" : type == typeof(string) ? "string" : "number";
+
+    static string ParameterText(TerminalApiParameter p, bool compact) {
+        string type = !compact && p.Choices == null ? $": {TypeName(p.Type)}" : "";
+        string optional = p.IsOptional ? $" = {Convert.ToString(p.DefaultValue, CultureInfo.InvariantCulture)}" : "";
+        return $"{p.Name}{type}{optional}";
+    }
+
+    public static LuaSymbol FromMethod(TerminalApiMethod method) => new(method.Name, LuaSymbolKind.Function,
+        method.Parameters.Select(p => ParameterText(p, false)).ToArray(), method);
+}
+
+/// <summary>从注册快照和库源码建立只读候选。不会加载脚本、调用 require 或访问玩家全局表。</summary>
+internal sealed class LuaCompletionCatalog {
+    readonly Dictionary<string, Dictionary<string, LuaSymbol>> m_tables = new(StringComparer.Ordinal);
+    readonly Dictionary<string, LuaSymbol> m_libraries = new(StringComparer.Ordinal);
+
+    public IEnumerable<LuaSymbol> Libraries => m_libraries.Values;
+
+    public LuaCompletionCatalog(IReadOnlyDictionary<string, string[]>? registered = null) {
+        Add("", new("terminal", LuaSymbolKind.Module));
+        Add("", new("require", LuaSymbolKind.Function, ["module"]));
+        Add("", new("print", LuaSymbolKind.Function, ["..."]));
+        Add("", new("spawn", LuaSymbolKind.Function, ["fn"]));
+        if (registered != null) {
+            foreach (var (path, members) in registered) {
+                foreach (string name in members) {
+                    Add(path, new(name, registered.ContainsKey($"{path}.{name}") ? LuaSymbolKind.Module : LuaSymbolKind.Function));
+                }
+            }
+        }
+        foreach (var module in TerminalApiCatalog.Modules.Values) {
+            string path = $"terminal.{module.Id}";
+            if (registered is { Count: > 0 } && !registered.ContainsKey(path)) {
+                continue;
+            }
+            Add("terminal", new(module.Id, LuaSymbolKind.Module));
+            foreach (var method in module.Methods.Values) {
+                Add(path, LuaSymbol.FromMethod(method));
+            }
+        }
+    }
+
+    public static LuaCompletionCatalog ForTerminal(ComponentLuaScriptHost host) {
+        LuaCompletionCatalog catalog = new(host.TerminalMembers);
+        string root = LuaScriptHost.ModuleRoot + "/";
+        foreach (var asset in ContentManager.List(root + "lib")) {
+            if (asset.ContentSuffix == ".lua" && LuaScriptHost.TryReadModuleAsset(asset.ContentPath, out string source)) {
+                catalog.AddLibrary(asset.ContentPath[root.Length..].Replace('/', '.'), source);
+            }
+        }
+        return catalog;
+    }
+
+    void Add(string path, LuaSymbol symbol) {
+        if (!m_tables.TryGetValue(path, out var members)) {
+            m_tables.Add(path, members = new(StringComparer.Ordinal));
+        }
+        members[symbol.Name] = symbol;
+    }
+
+    // 内置库的导出约定是 function M.name(...) 和 M.name = ...。只读声明，不求值。
+    static readonly Regex LibraryExport = new(
+        @"^[ \t]*(?:function[ \t]+M\.(\w+)\s*\(([^)]*)\)|M\.(\w+)[ \t]*=[ \t]*([^\r\n]*))",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    internal void AddLibrary(string path, string source) {
+        m_libraries[path] = new(path, LuaSymbolKind.Literal);
+        foreach (Match export in LibraryExport.Matches(source)) {
+            if (export.Groups[1].Success) {
+                Add(path, new(export.Groups[1].Value, LuaSymbolKind.Function,
+                    export.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)));
+            }
+            else {
+                string name = export.Groups[3].Value;
+                string rhs = export.Groups[4].Value.Trim();
+                var original = rhs.StartsWith("M.", StringComparison.Ordinal) ? Find(path, rhs[2..]) : null;
+                Add(path, original == null ? new(name, LuaSymbolKind.Value) : original with { Name = name });
+            }
+        }
+    }
+
+    public LuaSymbol? Find(string path, string name) => m_tables.GetValueOrDefault(path)?.GetValueOrDefault(name);
+
+    public IEnumerable<LuaSymbol> Members(string path) =>
+        m_tables.TryGetValue(path, out var members) ? members.Values : [];
+}
