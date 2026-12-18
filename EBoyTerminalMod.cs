@@ -1,4 +1,5 @@
 using Engine;
+using EBoyTerminal.Api;
 using EBoyTerminal.Peripherals;
 using EBoyTerminal.Runtime;
 
@@ -13,7 +14,7 @@ public static class EBoyTerminalMod {
     public static void Initialize() {
         Peripherals.Clear();
         LuaSystemApiRegistry.DiscoverContributors();
-        Log.Information("[EBoyTerminal] runtime scaffold ready (per-entity Lua via ComponentLuaScriptHost).");
+        Log.Information($"[EBoyTerminal] ready, {TerminalApiCatalog.Modules.Count} shared API modules");
     }
 
     internal static void ResetForTests() {

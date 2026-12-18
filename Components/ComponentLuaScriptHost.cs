@@ -5,7 +5,7 @@ using MoonSharp.Interpreter;
 
 namespace EBoyTerminal {
     /// <summary>
-    /// 实体级 Lua 运行时；扫描同实体 <see cref="ILuaScriptApiProvider"/> 并注入 API。
+    /// 从同一实体绑定共通 API 与 Lua 专有成员。
     /// </summary>
     public class ComponentLuaScriptHost : Component, IUpdateable {
         readonly LuaScriptHost m_host = new();
@@ -48,6 +48,7 @@ namespace EBoyTerminal {
             List<Component>? components = Entity.Components;
             if (components != null) {
                 foreach (Component component in components) {
+                    LuaTerminalApiAdapter.Bind(context, component);
                     if (component is ILuaScriptApiProvider provider) {
                         provider.ContributeLuaApi(context);
                     }
