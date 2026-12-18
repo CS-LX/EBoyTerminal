@@ -2,8 +2,9 @@
 
 | 文档 | 说明 |
 | --- | --- |
+| [共通API与自动化路线图.md](共通API与自动化路线图.md) | 当前开发顺序与验收标准，涵盖共通 API、Lua 补全、产线控制与可视化编程 |
 | [策划案.md](策划案.md) | 模组玩法基调、定位与方向（大方向，非实现细案） |
-| [产线控制脚手架.md](产线控制脚手架.md) | **产线控制前最后一版脚手架**：现状、OC/CC 对照、存档边界、待办与里程碑 |
+| [产线控制脚手架.md](产线控制脚手架.md) | 0.2.0 历史记录，含 OC/CC 对照与存档边界 |
 | [CodeBoxWidget实现指南.md](CodeBoxWidget实现指南.md) | 脚本编辑器控件重构：FCTB 架构蒸馏 + SC2 落地路径 |
 
 ## CI（GitHub Actions）
@@ -30,19 +31,22 @@
 
 若不想维护 PAT，可关闭 GitHub Actions，仅在 Gitee monorepo（`industrial-era-2`）内构建。
 
-## 代码结构（脚手架）
+## 代码结构
 
 | 路径 | 说明 |
 | --- | --- |
 | `EBoyTerminalLoader.cs` | ModLoader 入口 |
 | `EBoyTerminalMod.cs` | 模组运行时初始化 |
+| `Api/TerminalApiCatalog.cs`、`Api/Core/` | 语言无关的方法目录、参数与调用入口。见[维护步骤](共通API与自动化路线图.md#如何维护一个操作) |
+| `Components/ComponentMoonTerminalElectric.cs` | 本机电路能力与供电、脉冲、稳定输出 |
+| `Runtime/LuaTerminalApiAdapter.cs` | 从公共目录生成 Lua 模块，转换参数、返回值和可捕获错误 |
 | `Runtime/LuaScriptHost.cs` | MoonSharp Lua 解释器封装（每实体一份） |
 | `Runtime/LuaMachine.cs` | 协作式 Lua 虚拟机：`Load` / `Start` / `Stop` / `Tick`，含 `spawn` / `print`；延迟使用 MoonSharp 原生 `coroutine.yield(seconds)` 或 `coroutine.yield("ticks", n)` |
 | `Components/ComponentLuaScriptHost.cs` | 实体级 Lua 运行时 Component |
 | `Components/ComponentMoonTerminal.cs` | 月之终端：脚本持久化 + 组合 `ComponentLuaScriptHost` |
 | `Components/ComponentMoonTerminalStorage.cs` | 月之终端键值存储（`terminal.storage`） |
 | `Components/ComponentMoonTerminalScreenProvider.cs` | 月之终端屏幕输出（`IScreenProviderComponent`，左上角绘字） |
-| `Peripherals/` | IE2 设备外设接口与注册表 |
+| `Peripherals/` | 旧的外设接口和注册表占位，尚未提供邻格设备发现 |
 | `Blocks/MoonTerminalBlock.cs` | 月之终端占位方块（箱子外观 + 铁块属性） |
 | `Widgets/CodeBoxWidget.cs` | 通用代码编辑框（行号、滚动、可选语法高亮） |
 | `Widgets/LuaCodeBoxWidget.cs` | Lua 语法高亮版 `CodeBoxWidget` |

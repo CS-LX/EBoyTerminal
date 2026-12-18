@@ -2,16 +2,15 @@ using System.Globalization;
 using Engine;
 using Game;
 using GameEntitySystem;
-using MoonSharp.Interpreter;
+using EBoyTerminal.Api;
 using TemplatesDatabase;
 using EBoyTerminal.Electric;
-using EBoyTerminal.Runtime;
 
 namespace EBoyTerminal {
     /// <summary>
-    /// 月之终端逻辑电路 IO。Lua/API 使用宿主 <see cref="ElectricConnectorDirection"/> 相对接线（Top/Left/Bottom/Right/In）。
+    /// 月之终端逻辑电路 IO。使用宿主 <see cref="ElectricConnectorDirection"/> 相对接线（Top/Left/Bottom/Right/In）。
     /// </summary>
-    public class ComponentMoonTerminalElectric : Component, ILuaScriptApiProvider {
+    public class ComponentMoonTerminalElectric : Component {
         public const string OutputVoltagesKey = "ElectricOutputVoltages";
 
         const int DirectionCount = 5;
@@ -47,6 +46,7 @@ namespace EBoyTerminal {
             m_electricElement = element;
         }
 
+        [TerminalMethod("readOutput", TerminalOperation.Query, "读取本机当前输出电平，包含脉冲。")]
         public float GetOutputVoltage(ElectricConnectorDirection direction) {
             if (!IsValidDirection(direction) || !IsIoEnabled) {
                 return 0f;
@@ -169,11 +169,16 @@ namespace EBoyTerminal {
                 error = "electric element is not ready";
                 return false;
             }
+            long releaseStep = (long)m_electricElement!.CircuitStep + ticks + 1;
+            if (releaseStep > int.MaxValue) {
+                error = "pulse duration is too long";
+                return false;
+            }
             int index = (int)direction;
             voltage = ClampVoltage(voltage);
             float previousVoltage = GetOutputVoltage(direction);
             m_pulseVoltages[index] = voltage;
-            m_pulseReleaseCircuitSteps[index] = m_electricElement!.CircuitStep + ticks + 1;
+            m_pulseReleaseCircuitSteps[index] = (int)releaseStep;
             QueuePulseRelease(index);
             if (Math.Abs(previousVoltage - voltage) > VoltageEpsilon) {
                 NotifyCircuitChanged();
@@ -181,111 +186,37 @@ namespace EBoyTerminal {
             return true;
         }
 
-        public void ContributeLuaApi(LuaScriptApiBuildContext context) {
-            context.AddSubTable("electric", new Dictionary<string, DynValue> {
-                ["listDirections"] = context.Callback((executionContext, _) => BuildDirectionTable(executionContext)),
-                ["readInput"] = context.Callback((_, args) => DynValue.NewNumber(ReadInputVoltageOrThrow(args, 0))),
-                ["readOutput"] = context.Callback((_, args) => DynValue.NewNumber(ReadOutputVoltageOrThrow(args, 0))),
-                ["isHigh"] = context.Callback((_, args) => DynValue.NewBoolean(ElectricElement.IsSignalHigh(ReadInputVoltageOrThrow(args, 0)))),
-                ["readLevel"] = context.Callback((_, args) => DynValue.NewNumber((int)MathF.Round(ReadInputVoltageOrThrow(args, 0) * 15f))),
-                ["write"] = context.Callback((_, args) => {
-                    if (args.Count < 2) {
-                        throw new ScriptRuntimeException("electric.write(direction, value) requires direction and value");
-                    }
-                    ElectricConnectorDirection direction = ParseDirectionArgOrThrow(args, 0);
-                    if (!TryWriteDirection(direction, (float)args[1].Number, out string? error)) {
-                        throw new ScriptRuntimeException(error ?? "invalid direction");
-                    }
-                    return DynValue.Nil;
-                }),
-                ["pulse"] = context.Callback((_, args) => {
-                    if (args.Count < 2) {
-                        throw new ScriptRuntimeException("electric.pulse(direction, ticks[, value]) requires direction and ticks");
-                    }
-                    ElectricConnectorDirection direction = ParseDirectionArgOrThrow(args, 0);
-                    float voltage = args.Count >= 3 ? (float)args[2].Number : 1f;
-                    if (!TryPulseDirection(direction, voltage, (int)args[1].Number, out string? error)) {
-                        throw new ScriptRuntimeException(error ?? "invalid direction");
-                    }
-                    return DynValue.Nil;
-                }),
-                ["isEnabled"] = context.Callback((_, _) => DynValue.NewBoolean(IsIoEnabled)),
-            });
-        }
+        [TerminalMethod("listDirections", TerminalOperation.Query, "列出所有接线侧的编号。")]
+        int[] ListDirections() => Enumerable.Range(0, DirectionCount).ToArray();
 
-        ElectricConnectorDirection ParseDirectionArgOrThrow(CallbackArguments args, int index) {
-            if (!TryParseDirectionArg(args, index, out ElectricConnectorDirection direction, out string? error)) {
-                throw new ScriptRuntimeException(error ?? "invalid direction");
-            }
-            return direction;
-        }
-
-        float ReadInputVoltageOrThrow(CallbackArguments args, int index) {
-            ElectricConnectorDirection direction = ParseDirectionArgOrThrow(args, index);
-            if (!TryReadInput(direction, out float voltage)) {
-                throw new ScriptRuntimeException("invalid direction");
-            }
+        [TerminalMethod("readInput", TerminalOperation.Query, "读取邻侧输入电平，范围为 0 到 1。")]
+        float ReadInput(ElectricConnectorDirection direction) {
+            TryReadInput(direction, out float voltage);
             return voltage;
         }
 
-        float ReadOutputVoltageOrThrow(CallbackArguments args, int index) {
-            ElectricConnectorDirection direction = ParseDirectionArgOrThrow(args, index);
-            if (!TryReadOutput(direction, out float voltage)) {
-                throw new ScriptRuntimeException("invalid direction");
-            }
-            return voltage;
-        }
+        [TerminalMethod("isHigh", TerminalOperation.Query, "判断输入是否为高电平。")]
+        bool IsHigh(ElectricConnectorDirection direction) => ElectricElement.IsSignalHigh(ReadInput(direction));
 
-        static bool TryParseDirectionArg(CallbackArguments args, int index, out ElectricConnectorDirection direction, out string? error) {
-            direction = default;
-            error = null;
-            if (args.Count <= index) {
-                error = "direction argument required";
-                return false;
-            }
-            DynValue arg = args[index];
-            if (arg.Type == DataType.Number) {
-                int value = (int)arg.Number;
-                if (!IsValidDirectionIndex(value)) {
-                    error = "direction must be 0-4 (ElectricConnectorDirection)";
-                    return false;
-                }
-                direction = (ElectricConnectorDirection)value;
-                return true;
-            }
-            if (arg.Type == DataType.String) {
-                if (!TryParseDirectionName(arg.String, out direction, out error)) {
-                    return false;
-                }
-                return true;
-            }
-            error = "direction must be a number 0-4 or name (top/left/bottom/right/in)";
-            return false;
-        }
+        [TerminalMethod("readLevel", TerminalOperation.Query, "将输入电平换算为 0 到 15 的整数。")]
+        int ReadLevel(ElectricConnectorDirection direction) => (int)MathF.Round(ReadInput(direction) * 15f);
 
-        static bool TryParseDirectionName(string text, out ElectricConnectorDirection direction, out string? error) {
-            direction = default;
-            error = null;
-            switch (text.Trim().ToLowerInvariant()) {
-                case "top": direction = ElectricConnectorDirection.Top; return true;
-                case "left": direction = ElectricConnectorDirection.Left; return true;
-                case "bottom": direction = ElectricConnectorDirection.Bottom; return true;
-                case "right": direction = ElectricConnectorDirection.Right; return true;
-                case "in":
-                case "back": direction = ElectricConnectorDirection.In; return true;
-                default:
-                    error = "unknown connector direction: " + text;
-                    return false;
+        [TerminalMethod("write", TerminalOperation.Action, "设置稳定输出电平，限制在 0 到 1，并取消该侧脉冲。")]
+        void Write(ElectricConnectorDirection direction, float value) {
+            if (!TryWriteDirection(direction, value, out string? error)) {
+                throw new TerminalApiException(TerminalApiError.DeviceRejected, error!);
             }
         }
 
-        static DynValue BuildDirectionTable(ScriptExecutionContext executionContext) {
-            Table table = new(executionContext.OwnerScript);
-            for (int index = 0; index < DirectionCount; index++) {
-                table.Set(index + 1, DynValue.NewNumber(index));
+        [TerminalMethod("pulse", TerminalOperation.Action, "发送脉冲，持续至少一个电路仿真步，结束后恢复稳定电平。")]
+        void Pulse(ElectricConnectorDirection direction, int ticks, float value = 1f) {
+            if (!TryPulseDirection(direction, value, ticks, out string? error)) {
+                throw new TerminalApiException(TerminalApiError.DeviceRejected, error!);
             }
-            return DynValue.NewTable(table);
         }
+
+        [TerminalMethod("isEnabled", TerminalOperation.Query, "检查终端是否已供电并启用电路。")]
+        bool IsEnabled() => IsIoEnabled;
 
         bool ClearOutputs() {
             bool changed = ClearPulses();
@@ -359,8 +290,11 @@ namespace EBoyTerminal {
                 return true;
             }
             m_blockEntity ??= Entity.FindComponent<ComponentBlockEntity>(throwOnError: false);
+            if (m_blockEntity == null) {
+                return false;
+            }
             m_subsystemElectricity ??= Project.FindSubsystem<SubsystemElectricity>(throwOnError: false);
-            if (m_blockEntity == null || m_subsystemElectricity == null) {
+            if (m_subsystemElectricity == null) {
                 return false;
             }
             Point3 coordinates = m_blockEntity.Coordinates;
