@@ -1,4 +1,5 @@
 using Engine;
+using EBoyTerminal.Api;
 using Game;
 using GameEntitySystem;
 
@@ -48,12 +49,18 @@ public sealed class MoonTerminalElectricElement : ElectricElement {
         QueueSimulation();
     }
 
+    internal ElectricConnectorDirection? ConnectorAt(TerminalDeviceSide side) =>
+        ConnectorDirection(side.Face(CellFace.OppositeFace(m_direction)));
+
+    ElectricConnectorDirection? ConnectorDirection(int face) =>
+        SubsystemElectricity.GetConnectorDirection(CellFaces[0].Face, m_direction, face);
+
     public override float GetOutputVoltage(int connectorFace) {
         EnsureComponent();
         if (m_component == null) {
             return 0f;
         }
-        ElectricConnectorDirection? direction = SubsystemElectricity.GetConnectorDirection(4, m_direction, connectorFace);
+        ElectricConnectorDirection? direction = ConnectorDirection(connectorFace);
         if (!direction.HasValue) {
             return 0f;
         }
@@ -70,17 +77,11 @@ public sealed class MoonTerminalElectricElement : ElectricElement {
         }
         bool changed = false;
         Span<float> inputVoltages = stackalloc float[DirectionCount];
-        int rotation = m_direction;
-        int mountingFace = CellFaces[0].Face;
         foreach (ElectricConnection connection in Connections) {
             if (!CanReadInputFromNeighbor(connection.ConnectorType, connection.NeighborConnectorType)) {
                 continue;
             }
-            ElectricConnectorDirection? direction = SubsystemElectricity.GetConnectorDirection(
-                mountingFace,
-                rotation,
-                connection.ConnectorFace
-            );
+            ElectricConnectorDirection? direction = ConnectorDirection(connection.ConnectorFace);
             if (!direction.HasValue) {
                 continue;
             }

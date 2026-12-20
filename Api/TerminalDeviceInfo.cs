@@ -1,8 +1,22 @@
+using Game;
+
 namespace EBoyTerminal.Api;
 
 /// <summary>站在屏幕前观察时的六个物理邻格，与电路接线侧独立。</summary>
 public enum TerminalDeviceSide {
     Front, Right, Back, Left, Top, Bottom
+}
+
+internal static class TerminalDeviceSides {
+    internal static int Face(this TerminalDeviceSide side, int facing) => side switch {
+        TerminalDeviceSide.Front => facing,
+        TerminalDeviceSide.Right => (facing + 1) % 4,
+        TerminalDeviceSide.Back => CellFace.OppositeFace(facing),
+        TerminalDeviceSide.Left => (facing + 3) % 4,
+        TerminalDeviceSide.Top => 4,
+        TerminalDeviceSide.Bottom => 5,
+        _ => throw new TerminalApiException(TerminalApiError.InvalidArgument, "invalid side")
+    };
 }
 
 public enum TerminalDeviceCapability {

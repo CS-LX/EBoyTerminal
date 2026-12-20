@@ -73,16 +73,7 @@ public sealed class ComponentMoonTerminalDevices : Component {
         // false 表示暂时无法确定，true + null 表示已确认没有设备。
         public bool TryRead(TerminalDeviceSide side, out Neighbor? neighbor) {
             neighbor = null;
-            int face = side switch {
-                TerminalDeviceSide.Front => Facing,
-                TerminalDeviceSide.Right => (Facing + 1) % 4,
-                TerminalDeviceSide.Back => CellFace.OppositeFace(Facing),
-                TerminalDeviceSide.Left => (Facing + 3) % 4,
-                TerminalDeviceSide.Top => 4,
-                TerminalDeviceSide.Bottom => 5,
-                _ => throw new TerminalApiException(TerminalApiError.InvalidArgument, "invalid side")
-            };
-            Point3 point = Origin + CellFace.FaceToPoint3(face);
+            Point3 point = Origin + CellFace.FaceToPoint3(side.Face(Facing));
             if (!TryReadCell(Terrain, point, out int value)) return false;
             int contents = Game.Terrain.ExtractContents(value);
             if (contents == 0) return true;

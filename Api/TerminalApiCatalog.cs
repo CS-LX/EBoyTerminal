@@ -10,7 +10,7 @@ public static class TerminalApiCatalog {
         var sides = TerminalApiChoices.FromEnum<TerminalDeviceSide>();
         TerminalApiModule[] modules = [
             new("electric", typeof(ComponentMoonTerminalElectric),
-                TerminalApiChoices.FromEnum<ElectricConnectorDirection>(("back", ElectricConnectorDirection.In))),
+                TerminalApiChoices.FromEnum<ElectricConnectorDirection>(("back", ElectricConnectorDirection.In)), sides),
             new("device", typeof(ComponentMoonTerminalDevices), sides, TerminalApiChoices.FromEnum<TerminalDeviceCapability>()),
             TerminalApiModule.ForCapability(TerminalDeviceCapability.Inventory,
                 device => new TerminalInventory(device), TerminalApiChoices.FromEnum<TerminalInventoryRole>())

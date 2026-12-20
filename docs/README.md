@@ -5,6 +5,7 @@
 | [共通API与自动化路线图.md](共通API与自动化路线图.md) | 当前开发顺序与验收标准，涵盖共通 API、Lua 补全、产线控制与可视化编程 |
 | [邻接设备示例](../Samples/nearby_devices.lua) | 列出六邻格设备、显示能力，检查右侧设备是否有物品库存 |
 | [库存查询示例](../Samples/inventory_check.lua) | 读取电炉进料槽，查看铁矿石数量、剩余空间和各槽物品标识 |
+| [电炉自动补料示例](../Samples/furnace_refill.lua) | 电炉缺料时给抓取机发脉冲，达到目标后停发。见[接线、参数和报警](共通API与自动化路线图.md#p23-电炉自动补料) |
 | [策划案.md](策划案.md) | 模组玩法基调、定位与方向（大方向，非实现细案） |
 | [产线控制脚手架.md](产线控制脚手架.md) | 0.2.0 历史记录，含 OC/CC 对照与存档边界 |
 | [CodeBoxWidget实现指南.md](CodeBoxWidget实现指南.md) | 脚本编辑器控件重构：FCTB 架构蒸馏 + SC2 落地路径 |
@@ -41,6 +42,7 @@
 | `EBoyTerminalMod.cs` | 模组运行时初始化 |
 | `Api/TerminalApiCatalog.cs`、`Api/Core/` | 语言无关的方法目录、参数与调用入口。见[维护步骤](共通API与自动化路线图.md#如何维护一个操作) |
 | `Components/ComponentMoonTerminalElectric.cs` | 本机电路能力与供电、脉冲、稳定输出 |
+| `Assets/Lua/lib/terminal/refill.lua` | 自动补料循环，复用绑定的库存和本机电路。先读现场，再决定是否发脉冲 |
 | `Runtime/LuaTerminalApiAdapter.cs` | 从公共目录生成 Lua 模块，转换参数、返回值和可捕获错误 |
 | `Runtime/LuaScriptHost.cs` | MoonSharp Lua 解释器封装（每实体一份） |
 | `Runtime/LuaMachine.cs` | 协作式 Lua 虚拟机：`Load` / `Start` / `Stop` / `Tick`，含 `spawn` / `print`；延迟使用 MoonSharp 原生 `coroutine.yield(seconds)` 或 `coroutine.yield("ticks", n)` |

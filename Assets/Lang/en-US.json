@@ -26,6 +26,7 @@
     "device.get": "Read the device type and capabilities on this side. Returns nil if empty.",
     "device.has": "Check whether the device on this side has a capability.",
     "electric.listDirections": "List the five connector numbers.",
+    "electric.connector": "Find the circuit port on this side of the screen. Fails if there is no port.",
     "electric.readInput": "Read the incoming signal from 0 to 1.",
     "electric.readOutput": "Read this terminal's output, including active pulses.",
     "electric.isHigh": "Check whether the input signal is high.",

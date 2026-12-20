@@ -189,6 +189,15 @@ namespace EBoyTerminal {
         [TerminalMethod("listDirections", TerminalOperation.Query, "列出所有接线侧的编号。")]
         int[] ListDirections() => Enumerable.Range(0, DirectionCount).ToArray();
 
+        [TerminalMethod("connector", TerminalOperation.Query, "按屏幕朝向查找该侧的逻辑端口编号。没有端口时报告错误。")]
+        int Connector(TerminalDeviceSide side) {
+            if (!TryBindElectricElement()) {
+                throw new TerminalApiException(TerminalApiError.DeviceRejected, "electric element is not ready");
+            }
+            return (int)(m_electricElement!.ConnectorAt(side)
+                ?? throw new TerminalApiException(TerminalApiError.InvalidArgument, "no connector on this side"));
+        }
+
         [TerminalMethod("readInput", TerminalOperation.Query, "读取邻侧输入电平，范围为 0 到 1。")]
         float ReadInput(ElectricConnectorDirection direction) {
             TryReadInput(direction, out float voltage);
