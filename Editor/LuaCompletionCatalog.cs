@@ -23,13 +23,15 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
     }
 
     static string TypeName(Type type) => type == typeof(TerminalDeviceInfo) ? "device?"
+        : type == typeof(TerminalDeviceRef) ? "deviceRef"
         : type == typeof(TerminalDeviceInfo[]) ? "device[]"
         : type == typeof(int[]) ? "int[]" : type == typeof(int) ? "int"
         : type == typeof(bool) ? "boolean" : type == typeof(string) ? "string" : "number";
 
     static string ParameterText(TerminalApiParameter p, bool compact) {
         string type = !compact && p.Choices == null ? $": {TypeName(p.Type)}" : "";
-        string optional = p.IsOptional ? $" = {Convert.ToString(p.DefaultValue, CultureInfo.InvariantCulture)}" : "";
+        string optional = p.DefaultValue is Enum choice ? $" = \"{choice.ToString().ToLowerInvariant()}\""
+            : p.IsOptional ? $" = {Convert.ToString(p.DefaultValue, CultureInfo.InvariantCulture)}" : "";
         return $"{p.Name}{type}{optional}";
     }
 
@@ -40,6 +42,7 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
 /// <summary>从注册快照和库源码建立只读候选。不会加载脚本、调用 require 或访问玩家全局表。</summary>
 internal sealed class LuaCompletionCatalog {
     internal const string DeviceResult = "@device";
+    internal const string Connection = "@connection";
     readonly Dictionary<string, Dictionary<string, LuaSymbol>> m_tables = new(StringComparer.Ordinal);
     readonly Dictionary<string, LuaSymbol> m_libraries = new(StringComparer.Ordinal);
 
@@ -50,7 +53,10 @@ internal sealed class LuaCompletionCatalog {
         Add("", new("require", LuaSymbolKind.Function, ["module"]));
         Add("", new("print", LuaSymbolKind.Function, ["..."]));
         Add("", new("spawn", LuaSymbolKind.Function, ["fn"]));
-        foreach (string field in LuaTerminalApiAdapter.DeviceFieldNames) Add(DeviceResult, new(field, LuaSymbolKind.Value));
+        foreach (string field in LuaTerminalApiAdapter.DeviceFieldNames) {
+            Add(DeviceResult, new(field, LuaSymbolKind.Value));
+            Add(Connection, new(field, LuaSymbolKind.Value));
+        }
         if (registered != null) {
             foreach (var (path, members) in registered) {
                 foreach (string name in members) {
@@ -59,11 +65,12 @@ internal sealed class LuaCompletionCatalog {
             }
         }
         foreach (var module in TerminalApiCatalog.Modules.Values) {
-            string path = $"terminal.{module.Id}";
-            if (registered is { Count: > 0 } && !registered.ContainsKey(path)) {
+            string owner = module.Capability == null ? "terminal" : Connection;
+            string path = $"{owner}.{module.Id}";
+            if (registered is { Count: > 0 } && !registered.ContainsKey(module.Capability == null ? path : "terminal.device")) {
                 continue;
             }
-            Add("terminal", new(module.Id, LuaSymbolKind.Module));
+            Add(owner, new(module.Id, LuaSymbolKind.Module));
             foreach (var method in module.Methods.Values) {
                 Add(path, LuaSymbol.FromMethod(method));
             }

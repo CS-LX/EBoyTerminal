@@ -7,11 +7,13 @@ public static class TerminalApiCatalog {
     public static IReadOnlyDictionary<string, TerminalApiModule> Modules { get; } = Build();
 
     static IReadOnlyDictionary<string, TerminalApiModule> Build() {
+        var sides = TerminalApiChoices.FromEnum<TerminalDeviceSide>();
         TerminalApiModule[] modules = [
             new("electric", typeof(ComponentMoonTerminalElectric),
                 TerminalApiChoices.FromEnum<ElectricConnectorDirection>(("back", ElectricConnectorDirection.In))),
-            new("device", typeof(ComponentMoonTerminalDevices),
-                TerminalApiChoices.FromEnum<TerminalDeviceSide>(), TerminalApiChoices.FromEnum<TerminalDeviceCapability>())
+            new("device", typeof(ComponentMoonTerminalDevices), sides, TerminalApiChoices.FromEnum<TerminalDeviceCapability>()),
+            TerminalApiModule.ForCapability(TerminalDeviceCapability.Inventory,
+                device => new TerminalInventory(device), TerminalApiChoices.FromEnum<TerminalInventoryRole>())
         ];
         return modules.ToDictionary(module => module.Id, StringComparer.Ordinal).AsReadOnly();
     }

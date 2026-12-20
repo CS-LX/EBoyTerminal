@@ -18,13 +18,22 @@ public sealed class ComponentMoonTerminalDevices : Component {
         var neighbors = FindNeighbors();
         List<TerminalDeviceInfo> result = [];
         foreach (var side in m_sides) {
-            if (neighbors.TryRead(side, out var device) && device != null) result.Add(device);
+            if (neighbors.TryRead(side, out var device) && device is { } found) result.Add(found.Info);
         }
         return result.ToArray();
     }
 
     [TerminalMethod("get", TerminalOperation.Query, "读取该侧设备的类型和能力。没有设备时返回 nil。")]
-    internal TerminalDeviceInfo? Get(TerminalDeviceSide side) {
+    internal TerminalDeviceInfo? Get(TerminalDeviceSide side) => Read(side)?.Info;
+
+    [TerminalMethod("connect", TerminalOperation.Query, "连接该侧设备。设备被拆除或替换后需要重新连接。")]
+    internal TerminalDeviceRef Connect(TerminalDeviceSide side) => new(this, Read(side)
+        ?? throw new TerminalApiException(TerminalApiError.InvalidTarget, "no device on this side"));
+
+    // 只在解析现场时使用，不向脚本暴露游戏对象。
+    internal readonly record struct Neighbor(TerminalDeviceInfo Info, Point3 Position, Entity? Entity, IInventory? Inventory);
+
+    internal Neighbor? Read(TerminalDeviceSide side) {
         if (!FindNeighbors().TryRead(side, out var device)) {
             throw new TerminalApiException(TerminalApiError.InvalidTarget, $"device at {side.ToString().ToLowerInvariant()} unavailable");
         }
@@ -62,8 +71,8 @@ public sealed class ComponentMoonTerminalDevices : Component {
 
     readonly record struct Neighborhood(Terrain Terrain, SubsystemBlockEntities Entities, Point3 Origin, int Facing) {
         // false 表示暂时无法确定，true + null 表示已确认没有设备。
-        public bool TryRead(TerminalDeviceSide side, out TerminalDeviceInfo? info) {
-            info = null;
+        public bool TryRead(TerminalDeviceSide side, out Neighbor? neighbor) {
+            neighbor = null;
             int face = side switch {
                 TerminalDeviceSide.Front => Facing,
                 TerminalDeviceSide.Right => (Facing + 1) % 4,
@@ -92,7 +101,8 @@ public sealed class ComponentMoonTerminalDevices : Component {
                 }
             }
             List<TerminalDeviceCapability> capabilities = [];
-            if (entity?.FindComponent<IInventory>(throwOnError: false) != null) capabilities.Add(TerminalDeviceCapability.Inventory);
+            var inventory = entity?.FindComponent<IInventory>(throwOnError: false);
+            if (inventory != null) capabilities.Add(TerminalDeviceCapability.Inventory);
             if (entity?.FindComponent<ITank>(throwOnError: false) != null) capabilities.Add(TerminalDeviceCapability.Tank);
             if (provider is IVoltDevice) capabilities.Add(TerminalDeviceCapability.Power);
             if (provider is IFluidTransferrerDevice) capabilities.Add(TerminalDeviceCapability.Fluid);
@@ -100,7 +110,7 @@ public sealed class ComponentMoonTerminalDevices : Component {
             if (provider is IElectricElementDevice or IElectricElementBlock) capabilities.Add(TerminalDeviceCapability.Electric);
             string id = block.GetCraftingId(value);
             if (string.IsNullOrWhiteSpace(id)) return false;
-            info = new(side, id, capabilities);
+            neighbor = new(new TerminalDeviceInfo(side, id, capabilities), point, entity, inventory);
             return true;
         }
     }

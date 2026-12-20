@@ -16,19 +16,18 @@ internal static class LuaTerminalApiAdapter {
 
     public static void Bind(LuaScriptApiBuildContext context, object target) {
         foreach (TerminalApiModule module in TerminalApiCatalog.Modules.Values) {
-            if (!module.TargetType.IsInstanceOfType(target)) {
+            if (module.Capability != null || !module.TargetType.IsInstanceOfType(target)) {
                 continue;
             }
-            Dictionary<string, DynValue> members = new(StringComparer.Ordinal);
-            foreach (TerminalApiMethod method in module.Methods.Values) {
-                members.Add(method.Name, context.Callback((execution, args) =>
-                    Invoke(execution.OwnerScript, target, method, args)));
-            }
-            context.AddSubTable(module.Id, members);
+            context.AddSubTable(module.Id, Members(context, module, target));
         }
     }
 
-    static DynValue Invoke(Script script, object target, TerminalApiMethod method, CallbackArguments args) {
+    static Dictionary<string, DynValue> Members(LuaScriptApiBuildContext context, TerminalApiModule module, object target) =>
+        module.Methods.ToDictionary(pair => pair.Key, pair => context.Callback((execution, args) =>
+            Invoke(context, execution.OwnerScript, target, pair.Value, args)), StringComparer.Ordinal);
+
+    static DynValue Invoke(LuaScriptApiBuildContext context, Script script, object target, TerminalApiMethod method, CallbackArguments args) {
         // 旧 Lua 函数忽略多出的实参。省略可选参数时保持实际长度，交给签名填入默认值。
         int count = Math.Min(args.Count, method.Parameters.Count);
         object?[] values = count == 0 ? [] : new object?[count];
@@ -50,6 +49,7 @@ internal static class LuaTerminalApiAdapter {
                 double result => DynValue.NewNumber(result),
                 string result => DynValue.NewString(result),
                 int[] result => ToTable(script, result, value => DynValue.NewNumber(value)),
+                TerminalDeviceRef device => ToConnection(context, script, device),
                 TerminalDeviceInfo device => ToDevice(script, device),
                 TerminalDeviceInfo[] devices => ToTable(script, devices, device => ToDevice(script, device)),
                 _ => throw new InvalidOperationException($"Unsupported result from {method.Id}")
@@ -58,6 +58,17 @@ internal static class LuaTerminalApiAdapter {
         catch (TerminalApiException error) {
             throw new ScriptRuntimeException(error.Message);
         }
+    }
+
+    static DynValue ToConnection(LuaScriptApiBuildContext context, Script script, TerminalDeviceRef device) {
+        var result = ToDevice(script, device.Info);
+        foreach (var module in TerminalApiCatalog.Modules.Values) {
+            if (module.Bind(device) is not { } target) continue;
+            Table capability = new(script);
+            foreach (var (name, callback) in Members(context, module, target)) capability.Set(name, callback);
+            result.Table.Set(module.Id, DynValue.NewTable(capability));
+        }
+        return result;
     }
 
     static DynValue ToDevice(Script script, TerminalDeviceInfo device) {

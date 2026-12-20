@@ -16,7 +16,13 @@
     }
   },
   "TerminalMethods": {
+    "inventory.slots": "List one-based slot numbers for this role. Omit the role to include every slot.",
+    "inventory.item": "Read a slot's item ID. Empty slots return nil.",
+    "inventory.count": "Count this item in the selected slots.",
+    "inventory.space": "Count how many more of this item the selected slots can accept.",
+    "inventory.capacity": "Count this item plus the space still available for it.",
     "device.list": "List readable devices in the six adjacent cells.",
+    "device.connect": "Connect to a device on this side. Reconnect after removing or replacing the device.",
     "device.get": "Read the device type and capabilities on this side. Returns nil if empty.",
     "device.has": "Check whether the device on this side has a capability.",
     "electric.listDirections": "List the five connector numbers.",

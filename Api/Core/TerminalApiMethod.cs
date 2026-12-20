@@ -34,6 +34,7 @@ public sealed class TerminalApiMethod {
         ReturnType = method.ReturnType;
         if (method.ContainsGenericParameters || (ReturnType != typeof(void) && ReturnType != typeof(int[])
             && ReturnType != typeof(TerminalDeviceInfo) && ReturnType != typeof(TerminalDeviceInfo[])
+            && ReturnType != typeof(TerminalDeviceRef)
             && !TerminalApiParameter.IsScalar(ReturnType))) {
             throw new InvalidOperationException($"Unsupported terminal signature: {Id}");
         }
