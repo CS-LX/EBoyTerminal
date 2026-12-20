@@ -1,5 +1,24 @@
 namespace EBoyTerminal.Editor;
 
+/// <summary>按最长候选对齐各行。空间不足时先收起快捷键，再收起类型标记。</summary>
+internal readonly record struct LuaCompletionColumns(float Width, float NameLeft, float NameRight) {
+    public const int Padding = 12;
+    public bool ShowKind => NameLeft > Padding;
+    public bool ShowHint => NameRight > Padding;
+    public float NameWidth => Width - LuaCompletionLayout.Border - NameLeft - NameRight;
+
+    public static LuaCompletionColumns Fit(float available, float longestName, float hintWidth, float details) {
+        float left = 42;
+        float right = hintWidth + 2 * Padding;
+        float content = LuaCompletionLayout.Border + longestName;
+        float desired = MathF.Max(248, MathF.Max(details, content + left + right));
+        float width = MathF.Min(available, MathF.Ceiling(desired));
+        if (content + left + right > width) right = Padding;
+        if (content + left + right > width) left = Padding;
+        return new(width, left, right);
+    }
+}
+
 /// <summary>坐标相对于代码框。只放完整的候选行，窄屏优先保留候选和当前参数。</summary>
 internal readonly record struct LuaCompletionLayout(float X, float Y, float Width, float Height,
     int Rows, bool ShowSignature, bool ShowHelp) {

@@ -3,6 +3,7 @@
 | 文档 | 说明 |
 | --- | --- |
 | [共通API与自动化路线图.md](共通API与自动化路线图.md) | 当前开发顺序与验收标准，涵盖共通 API、Lua 补全、产线控制与可视化编程 |
+| [邻接设备示例](../Samples/nearby_devices.lua) | 列出六邻格设备、显示能力，检查右侧设备是否有物品库存 |
 | [策划案.md](策划案.md) | 模组玩法基调、定位与方向（大方向，非实现细案） |
 | [产线控制脚手架.md](产线控制脚手架.md) | 0.2.0 历史记录，含 OC/CC 对照与存档边界 |
 | [CodeBoxWidget实现指南.md](CodeBoxWidget实现指南.md) | 脚本编辑器控件重构：FCTB 架构蒸馏 + SC2 落地路径 |
@@ -46,7 +47,8 @@
 | `Components/ComponentMoonTerminal.cs` | 月之终端：脚本持久化 + 组合 `ComponentLuaScriptHost` |
 | `Components/ComponentMoonTerminalStorage.cs` | 月之终端键值存储（`terminal.storage`） |
 | `Components/ComponentMoonTerminalScreenProvider.cs` | 月之终端屏幕输出（`IScreenProviderComponent`，左上角绘字） |
-| `Peripherals/` | 旧的外设接口和注册表占位，尚未提供邻格设备发现 |
+| `Components/ComponentMoonTerminalDevices.cs`、`Api/TerminalDeviceInfo.cs` | 六邻格只读发现与设备快照。见[查询约定](共通API与自动化路线图.md#p21-邻接设备发现) |
+| `Peripherals/` | 早期接口占位，邻接设备由共通 API 按位置查询 |
 | `Blocks/MoonTerminalBlock.cs` | 月之终端占位方块（箱子外观 + 铁块属性） |
 | `Widgets/CodeBoxWidget.cs` | 通用代码编辑框（行号、滚动、可选语法高亮） |
 | `Widgets/LuaCodeBoxWidget.cs` | Lua 语法高亮版 `CodeBoxWidget` |

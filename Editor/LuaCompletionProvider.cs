@@ -1,3 +1,5 @@
+using EBoyTerminal.Api;
+
 namespace EBoyTerminal.Editor;
 
 internal sealed record LuaCompletion(int Start, int End, int Caret, LuaSymbol[] Items, LuaSymbol? Call, int Argument) {
@@ -112,7 +114,15 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
         return (null, -1, -1);
     }
 
-    static string? PathEndingAt(List<Token> tokens, int end, Dictionary<string, string> aliases) {
+    string? PathEndingAt(List<Token> tokens, int end, Dictionary<string, string> aliases) {
+        // 仅推断已登记的单参数调用，不执行代码或访问现场设备。
+        if (end >= 3 && tokens[end].Text == ")" && tokens[end - 2].Text == "(" && IsName(tokens[end - 3].Text)) {
+            string? call = PathEndingAt(tokens, end - 3, aliases);
+            if (call == null) return null;
+            int dot = call.LastIndexOf('.');
+            var symbol = catalog.Find(dot < 0 ? "" : call[..dot], call[(dot + 1)..]);
+            return symbol?.Method?.ReturnType == typeof(TerminalDeviceInfo) ? LuaCompletionCatalog.DeviceResult : null;
+        }
         if (end < 0 || !IsName(tokens[end].Text)) return null;
         int begin = end;
         while (begin >= 2 && tokens[begin - 1].Text == "." && IsName(tokens[begin - 2].Text)) begin -= 2;
@@ -124,8 +134,8 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
         return path;
     }
 
-    // 只推断直接赋值和字面量 require。无法证明类型时清掉旧绑定。
-    static Dictionary<string, string> ReadAliases(List<Token> tokens) {
+    // 无法证明类型时清掉旧绑定。
+    Dictionary<string, string> ReadAliases(List<Token> tokens) {
         Dictionary<string, string> aliases = new(StringComparer.Ordinal);
         Stack<Dictionary<string, string>> scopes = new();
         for (int i = 0; i < tokens.Count; i++) {
@@ -162,7 +172,8 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
             else if (IsName(tokens[right].Text)) {
                 int last = right;
                 while (last + 2 < tokens.Count && tokens[last + 1].Text == "." && IsName(tokens[last + 2].Text)) last += 2;
-                if (last + 1 == tokens.Count || tokens[last + 1].Text is not ("(" or "[" or ":")) {
+                if (last + 3 < tokens.Count && tokens[last + 1].Text == "(" && tokens[last + 3].Text == ")") last += 3;
+                if (last + 1 == tokens.Count || tokens[last + 1].Text is not ("(" or "[" or ":" or ".")) {
                     path = PathEndingAt(tokens, last, aliases);
                 }
             }

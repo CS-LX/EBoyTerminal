@@ -1,33 +1,39 @@
 <CanvasWidget xmlns="runtime-namespace:Game" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 	<StackPanelWidget Direction="Vertical" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-		<CanvasWidget Size="Infinity, 36" HorizontalAlignment="Stretch" VerticalAlignment="Near">
-			<RectangleWidget OutlineColor="0, 0, 0, 0" FillColor="0, 0, 0, 102" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Size="Infinity, Infinity"/>
-			<LabelWidget Name="Title" Text="[MoonTerminalScriptDialog:1]" Color="255, 255, 255, 255" Margin="12, 0" VerticalAlignment="Center" HorizontalAlignment="Near"/>
-			<StackPanelWidget Direction="Horizontal" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="0, 0, 8, 0">
-				<CanvasWidget Size="32, 32">
-					<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/PlayFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
-					<ClickableWidget Name="RunButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
-				</CanvasWidget>
-				<CanvasWidget Size="4, 0"/>
-				<CanvasWidget Size="32, 32">
-					<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/PauseFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
-					<ClickableWidget Name="PauseButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
-				</CanvasWidget>
-				<CanvasWidget Size="4, 0"/>
-				<CanvasWidget Size="32, 32">
-					<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/StopFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
-					<ClickableWidget Name="StopButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
-				</CanvasWidget>
-				<CanvasWidget Size="20, 0"/>
-				<CanvasWidget Size="32, 32">
-					<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/SaveFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="true"/>
-					<ClickableWidget Name="SaveButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
-				</CanvasWidget>
-				<CanvasWidget Size="4, 0"/>
-				<CanvasWidget Size="32, 32">
-					<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/CloseLine}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="true"/>
-					<ClickableWidget Name="CloseButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
-				</CanvasWidget>
+		<CanvasWidget Size="Infinity, -1" HorizontalAlignment="Stretch" VerticalAlignment="Near">
+			<RectangleWidget OutlineColor="0, 0, 0, 0" FillColor="0, 0, 0, 102" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Size="0, 0"/>
+			<StackPanelWidget Name="Header" Direction="Horizontal" HorizontalAlignment="Stretch">
+				<StackPanelWidget Name="Caption" Direction="Horizontal" Margin="0, 3" VerticalAlignment="Center" HorizontalAlignment="Near">
+					<LabelWidget Name="Title" Text="[MoonTerminalScriptDialog:1]" VerticalAlignment="Center" HorizontalAlignment="Near"/>
+					<LabelWidget Name="ScriptStatus" VerticalAlignment="Center" HorizontalAlignment="Near"/>
+				</StackPanelWidget>
+				<CanvasWidget Size="Infinity, 0"/>
+				<StackPanelWidget Name="Toolbar" Direction="Horizontal" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="0, 2, 8, 2">
+					<CanvasWidget Size="32, 32">
+						<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/PlayFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
+						<ClickableWidget Name="RunButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
+					</CanvasWidget>
+					<CanvasWidget Size="4, 0"/>
+					<CanvasWidget Size="32, 32">
+						<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/PauseFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
+						<ClickableWidget Name="PauseButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
+					</CanvasWidget>
+					<CanvasWidget Size="4, 0"/>
+					<CanvasWidget Size="32, 32">
+						<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/StopFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="false"/>
+						<ClickableWidget Name="StopButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
+					</CanvasWidget>
+					<CanvasWidget Size="20, 0"/>
+					<CanvasWidget Size="32, 32">
+						<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/SaveFill}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="true"/>
+						<ClickableWidget Name="SaveButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
+					</CanvasWidget>
+					<CanvasWidget Size="4, 0"/>
+					<CanvasWidget Size="32, 32">
+						<RectangleWidget Size="20, 20" Subtexture="{Textures/Gui/CloseLine}" FillColor="255, 255, 255, 200" OutlineColor="0, 0, 0, 0" HorizontalAlignment="Center" VerticalAlignment="Center" TextureLinearFilter="true"/>
+						<ClickableWidget Name="CloseButton" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" SoundName="Audio/UI/ButtonClick"/>
+					</CanvasWidget>
+				</StackPanelWidget>
 			</StackPanelWidget>
 		</CanvasWidget>
 		<CanvasWidget Name="CodePanel" Size="Infinity, Infinity" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">

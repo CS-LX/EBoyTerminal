@@ -5,6 +5,15 @@ namespace EBoyTerminal.Runtime;
 
 /// <summary>只转换语言值。参数校验、可选值和设备访问由公共 API 处理。</summary>
 internal static class LuaTerminalApiAdapter {
+    static readonly Dictionary<string, Func<Script, TerminalDeviceInfo, DynValue>> m_deviceFields = new() {
+        ["side"] = (_, info) => DynValue.NewString(info.Side.ToString().ToLowerInvariant()),
+        ["type"] = (_, info) => DynValue.NewString(info.Type),
+        ["capabilities"] = (script, info) => ToTable(script, info.Capabilities,
+            capability => DynValue.NewString(capability.ToString().ToLowerInvariant()))
+    };
+
+    internal static IEnumerable<string> DeviceFieldNames => m_deviceFields.Keys;
+
     public static void Bind(LuaScriptApiBuildContext context, object target) {
         foreach (TerminalApiModule module in TerminalApiCatalog.Modules.Values) {
             if (!module.TargetType.IsInstanceOfType(target)) {
@@ -40,7 +49,9 @@ internal static class LuaTerminalApiAdapter {
                 float result => DynValue.NewNumber(result),
                 double result => DynValue.NewNumber(result),
                 string result => DynValue.NewString(result),
-                int[] result => ToTable(script, result),
+                int[] result => ToTable(script, result, value => DynValue.NewNumber(value)),
+                TerminalDeviceInfo device => ToDevice(script, device),
+                TerminalDeviceInfo[] devices => ToTable(script, devices, device => ToDevice(script, device)),
                 _ => throw new InvalidOperationException($"Unsupported result from {method.Id}")
             };
         }
@@ -49,10 +60,16 @@ internal static class LuaTerminalApiAdapter {
         }
     }
 
-    static DynValue ToTable(Script script, int[] values) {
+    static DynValue ToDevice(Script script, TerminalDeviceInfo device) {
         Table table = new(script);
-        for (int i = 0; i < values.Length; i++) {
-            table.Set(i + 1, DynValue.NewNumber(values[i]));
+        foreach (var (name, read) in m_deviceFields) table.Set(name, read(script, device));
+        return DynValue.NewTable(table);
+    }
+
+    static DynValue ToTable<T>(Script script, IReadOnlyList<T> values, Func<T, DynValue> convert) {
+        Table table = new(script);
+        for (int i = 0; i < values.Count; i++) {
+            table.Set(i + 1, convert(values[i]));
         }
         return DynValue.NewTable(table);
     }

@@ -13,8 +13,6 @@ namespace EBoyTerminal {
 
         string m_savedText;
 
-        string m_baseTitle;
-
         bool m_dismissing;
 
         bool m_outputExpanded;
@@ -26,7 +24,11 @@ namespace EBoyTerminal {
         CodeBoxWidget m_scriptText;
         readonly LuaCompletionPopup m_completion;
 
-        LabelWidget m_titleWidget;
+        readonly StackPanelWidget m_header;
+        readonly StackPanelWidget m_caption;
+        readonly StackPanelWidget m_toolbar;
+        readonly LabelWidget m_titleWidget;
+        readonly LabelWidget m_statusWidget;
 
         LabelWidget m_outputToggleHint;
 
@@ -57,7 +59,11 @@ namespace EBoyTerminal {
             XElement node = ContentManager.Get<XElement>("Dialogs/MoonTerminalScriptDialog");
             LoadContents(this, node);
             m_scriptText = Children.Find<CodeBoxWidget>("ScriptText");
+            m_header = Children.Find<StackPanelWidget>("Header");
+            m_caption = Children.Find<StackPanelWidget>("Caption");
+            m_toolbar = Children.Find<StackPanelWidget>("Toolbar");
             m_titleWidget = Children.Find<LabelWidget>("Title");
+            m_statusWidget = Children.Find<LabelWidget>("ScriptStatus");
             m_outputToggleHint = Children.Find<LabelWidget>("OutputToggleHint");
             m_outputText = Children.Find<LabelWidget>("OutputText");
             m_outputBody = Children.Find<Widget>("OutputBody");
@@ -69,7 +75,6 @@ namespace EBoyTerminal {
             m_closeButton = Children.Find<ClickableWidget>("CloseButton");
             m_outputToggleButton = Children.Find<ClickableWidget>("OutputToggleButton");
             m_autoRunCheckbox = Children.Find<CheckboxWidget>("AutoRunCheckbox");
-            m_baseTitle = m_titleWidget.Text;
             m_scriptText.Font = IndustrialModLoader.PixelFont;
             m_scriptText.TextureLinearFilter = false;
             m_scriptText.FontScale = 1f;
@@ -101,7 +106,21 @@ namespace EBoyTerminal {
         void UpdateTitle() {
             bool dirty = m_scriptText.Text != m_savedText;
             string status = m_component.LuaState.ToString();
-            m_titleWidget.Text = dirty ? $"{m_baseTitle} [{status}] *" : $"{m_baseTitle} [{status}]";
+            m_statusWidget.Text = dirty ? $" [{status}] *" : $" [{status}]";
+        }
+
+        public override void MeasureOverride(Vector2 parentAvailableSize) {
+            // 按当前语言、运行状态和未保存标记的实际宽度分行，窗口放大时恢复同行。
+            m_titleWidget.Measure(parentAvailableSize);
+            m_statusWidget.Measure(parentAvailableSize);
+            m_toolbar.Measure(parentAvailableSize);
+            float widest = Math.Max(m_titleWidget.ParentDesiredSize.X, m_statusWidget.ParentDesiredSize.X);
+            m_caption.MarginLeft = m_caption.MarginRight = Math.Clamp((parentAvailableSize.X - widest) / 2, 0, 12);
+            float caption = m_titleWidget.ParentDesiredSize.X + m_statusWidget.ParentDesiredSize.X + m_caption.MarginHorizontalSum;
+            float toolbar = m_toolbar.ParentDesiredSize.X + m_toolbar.MarginHorizontalSum;
+            m_caption.Direction = caption > parentAvailableSize.X ? LayoutDirection.Vertical : LayoutDirection.Horizontal;
+            m_header.Direction = caption + toolbar > parentAvailableSize.X ? LayoutDirection.Vertical : LayoutDirection.Horizontal;
+            base.MeasureOverride(parentAvailableSize);
         }
 
         public override void Update() {

@@ -9,9 +9,9 @@ internal sealed class LuaCompletionPopup {
     sealed class Choice : CanvasWidget {
         readonly RectangleWidget m_background = new() { OutlineColor = Color.Transparent };
         readonly LabelWidget m_kind = new() { Margin = new(10, 0) };
-        readonly LabelWidget m_name = new() { Margin4 = new(42, 0, 64, 0), Ellipsis = true };
+        readonly LabelWidget m_name = new();
         readonly LabelWidget m_key = new() {
-            Text = "Tab", Margin = new(12, 0), Color = new(178, 215, 235), HorizontalAlignment = WidgetAlignment.Far
+            Margin = new(LuaCompletionColumns.Padding, 0), Color = new(178, 215, 235), HorizontalAlignment = WidgetAlignment.Far
         };
         public readonly ClickableWidget Button = new();
 
@@ -26,7 +26,8 @@ internal sealed class LuaCompletionPopup {
             Children.Add(Button);
         }
 
-        public void Set(LuaSymbol item, bool selected, string hint) {
+        public void Set(LuaSymbol item, bool selected, string hint, LuaCompletionColumns columns) {
+            m_kind.IsVisible = columns.ShowKind;
             (m_kind.Text, m_kind.Color) = item.Kind switch {
                 LuaSymbolKind.Function => ("()", new Color(241, 208, 130)),
                 LuaSymbolKind.Module => ("{}", new Color(123, 198, 255)),
@@ -34,8 +35,12 @@ internal sealed class LuaCompletionPopup {
                 _ => ("=", new Color(142, 219, 180))
             };
             m_name.Text = item.Name;
+            m_name.MarginLeft = columns.NameLeft;
+            m_name.MarginRight = columns.NameRight;
+            // 宿主开启 Ellipsis 后会先扣除三个点的宽度，能完整显示时不要预留这段空间。
+            m_name.Ellipsis = m_name.Font.MeasureText(item.Name, new Vector2(m_name.FontScale), m_name.FontSpacing).X > columns.NameWidth;
             m_name.Color = selected ? Color.White : new Color(210, 223, 234);
-            m_key.IsVisible = selected;
+            m_key.IsVisible = selected && columns.ShowHint;
             if (selected) m_key.Text = hint;
             m_background.FillColor = selected ? new Color(34, 86, 126) : Color.Transparent;
         }
@@ -181,10 +186,12 @@ internal sealed class LuaCompletionPopup {
             string translated = LanguageControl.Get(out bool found, "TerminalMethods", method.Id);
             m_help.Text = found ? translated : method.Description;
         }
-        float TextWidth(string text) => m_editor.Font.MeasureText(text, Vector2.One, Vector2.Zero).X;
-        float names = items.Length > 0 ? items.Max(item => TextWidth(item.Name)) + 120 : 0;
+        float TextWidth(string text) => m_signature.Font.MeasureText(text, new Vector2(m_signature.FontScale), m_signature.FontSpacing).X;
+        float longestName = items.Length > 0 ? items.Max(item => TextWidth(item.Name)) : 0;
+        float hintWidth = Math.Max(TextWidth("Tab"), TextWidth($"{items.Length}/{items.Length}"));
         float details = symbol?.Method != null ? 512 : Math.Min(512, TextWidth(m_signature.Text) + 28);
-        float width = Math.Min(m_viewSize.X, Math.Max(248, Math.Max(names, details)));
+        var columns = LuaCompletionColumns.Fit(m_viewSize.X, longestName, hintWidth, details);
+        float width = columns.Width;
         if (TextWidth(m_signature.Text) + 28 > width) m_signature.Text = symbol?.Signature(argument, true) ?? "";
 
         // 与代码框使用同一字号、制表宽度、行号栏及滚动量。输入前缀时左边缘对齐单词开头。
@@ -215,7 +222,7 @@ internal sealed class LuaCompletionPopup {
         string hint = items.Length > m_rows ? $"{m_selected + 1}/{items.Length}" : "Tab";
         for (int i = 0; i < m_cells.Count; i++) {
             m_cells[i].IsVisible = i < items.Length;
-            if (i < items.Length) m_cells[i].Set(items[i], i == m_selected, hint);
+            if (i < items.Length) m_cells[i].Set(items[i], i == m_selected, hint, columns);
         }
         if (reveal && m_rows > 0) {
             int first = Math.Clamp((int)(m_scroll.ScrollPosition / LuaCompletionLayout.RowHeight),

@@ -22,7 +22,9 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
         return $"{Name}({parameters}){result}";
     }
 
-    static string TypeName(Type type) => type == typeof(int[]) ? "int[]" : type == typeof(int) ? "int"
+    static string TypeName(Type type) => type == typeof(TerminalDeviceInfo) ? "device?"
+        : type == typeof(TerminalDeviceInfo[]) ? "device[]"
+        : type == typeof(int[]) ? "int[]" : type == typeof(int) ? "int"
         : type == typeof(bool) ? "boolean" : type == typeof(string) ? "string" : "number";
 
     static string ParameterText(TerminalApiParameter p, bool compact) {
@@ -37,6 +39,7 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
 
 /// <summary>从注册快照和库源码建立只读候选。不会加载脚本、调用 require 或访问玩家全局表。</summary>
 internal sealed class LuaCompletionCatalog {
+    internal const string DeviceResult = "@device";
     readonly Dictionary<string, Dictionary<string, LuaSymbol>> m_tables = new(StringComparer.Ordinal);
     readonly Dictionary<string, LuaSymbol> m_libraries = new(StringComparer.Ordinal);
 
@@ -47,6 +50,7 @@ internal sealed class LuaCompletionCatalog {
         Add("", new("require", LuaSymbolKind.Function, ["module"]));
         Add("", new("print", LuaSymbolKind.Function, ["..."]));
         Add("", new("spawn", LuaSymbolKind.Function, ["fn"]));
+        foreach (string field in LuaTerminalApiAdapter.DeviceFieldNames) Add(DeviceResult, new(field, LuaSymbolKind.Value));
         if (registered != null) {
             foreach (var (path, members) in registered) {
                 foreach (string name in members) {
