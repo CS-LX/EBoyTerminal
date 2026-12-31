@@ -14,6 +14,14 @@ internal static class LuaTerminalApiAdapter {
 
     internal static IEnumerable<string> DeviceFieldNames => m_deviceFields.Keys;
 
+    static readonly Dictionary<string, Func<TerminalEvent, string?>> m_eventFields = new() {
+        ["kind"] = message => message.Kind.ToString().ToLowerInvariant(),
+        ["side"] = message => message.Side?.ToString().ToLowerInvariant(),
+        ["type"] = message => message.Type
+    };
+
+    internal static IEnumerable<string> EventFieldNames => m_eventFields.Keys;
+
     public static void Bind(LuaScriptApiBuildContext context, object target) {
         foreach (TerminalApiModule module in TerminalApiCatalog.Modules.Values) {
             if (module.Capability != null || !module.TargetType.IsInstanceOfType(target)) {
@@ -50,6 +58,7 @@ internal static class LuaTerminalApiAdapter {
                 string result => DynValue.NewString(result),
                 int[] result => ToTable(script, result, value => DynValue.NewNumber(value)),
                 TerminalDeviceRef device => ToConnection(context, script, device),
+                TerminalEvent message => ToEvent(script, message),
                 TerminalDeviceInfo device => ToDevice(script, device),
                 TerminalDeviceInfo[] devices => ToTable(script, devices, device => ToDevice(script, device)),
                 _ => throw new InvalidOperationException($"Unsupported result from {method.Id}")
@@ -69,6 +78,14 @@ internal static class LuaTerminalApiAdapter {
             result.Table.Set(module.Id, DynValue.NewTable(capability));
         }
         return result;
+    }
+
+    static DynValue ToEvent(Script script, TerminalEvent message) {
+        Table table = new(script);
+        foreach (var (name, read) in m_eventFields) {
+            if (read(message) is { } value) table.Set(name, DynValue.NewString(value));
+        }
+        return DynValue.NewTable(table);
     }
 
     static DynValue ToDevice(Script script, TerminalDeviceInfo device) {

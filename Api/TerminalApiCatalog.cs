@@ -8,12 +8,16 @@ public static class TerminalApiCatalog {
 
     static IReadOnlyDictionary<string, TerminalApiModule> Build() {
         var sides = TerminalApiChoices.FromEnum<TerminalDeviceSide>();
+        var roles = TerminalApiChoices.FromEnum<TerminalInventoryRole>();
         TerminalApiModule[] modules = [
             new("electric", typeof(ComponentMoonTerminalElectric),
                 TerminalApiChoices.FromEnum<ElectricConnectorDirection>(("back", ElectricConnectorDirection.In)), sides),
             new("device", typeof(ComponentMoonTerminalDevices), sides, TerminalApiChoices.FromEnum<TerminalDeviceCapability>()),
-            TerminalApiModule.ForCapability(TerminalDeviceCapability.Inventory,
-                device => new TerminalInventory(device), TerminalApiChoices.FromEnum<TerminalInventoryRole>())
+            new("event", typeof(TerminalEventStream), sides),
+            TerminalApiModule.ForCapability(TerminalDeviceCapability.Inventory, device => new TerminalInventory(device), roles),
+            TerminalApiModule.ForCapability(TerminalDeviceCapability.Tank, device => new TerminalTank(device), roles),
+            TerminalApiModule.ForCapability(TerminalDeviceCapability.Machine, device => new TerminalMachine(device)),
+            TerminalApiModule.ForCapability(TerminalDeviceCapability.Power, device => new TerminalPower(device))
         ];
         return modules.ToDictionary(module => module.Id, StringComparer.Ordinal).AsReadOnly();
     }

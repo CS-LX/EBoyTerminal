@@ -1,3 +1,4 @@
+using EBoyTerminal.Api;
 using EBoyTerminal.Runtime;
 using Game;
 using GameEntitySystem;
@@ -9,6 +10,7 @@ namespace EBoyTerminal {
     /// </summary>
     public class ComponentLuaScriptHost : Component, IUpdateable {
         readonly LuaScriptHost m_host = new();
+        TerminalEventStream? m_events;
 
         string m_sourceText = string.Empty;
 
@@ -37,10 +39,23 @@ namespace EBoyTerminal {
 
         public void Pause() => m_host.Pause();
 
-        public void Stop() => m_host.Stop();
+        public void Stop() {
+            m_host.Stop();
+            m_events?.Reset();
+        }
 
         public void Update(float dt) {
+            if (State != LuaMachineState.Running) return;
+            try {
+                m_events?.Advance(dt);
+            }
+            catch (Exception error) {
+                m_events?.Reset();
+                m_host.ReportRuntimeError(LuaRuntimeHelpers.FormatException(error));
+                return;
+            }
             m_host.Tick(dt);
+            if (State is not (LuaMachineState.Running or LuaMachineState.Paused)) m_events?.Reset();
         }
 
         void RefreshTerminalApi() {
@@ -50,9 +65,14 @@ namespace EBoyTerminal {
             };
             m_host.ResolveSystemModule = (moduleName, script) => LuaSystemApiRegistry.TryBuildModule(moduleName, context, script);
             List<Component>? components = Entity.Components;
+            m_events = null;
             if (components != null) {
                 foreach (Component component in components) {
                     LuaTerminalApiAdapter.Bind(context, component);
+                    if (component is ComponentMoonTerminalDevices devices) {
+                        m_events = new TerminalEventStream(devices);
+                        LuaTerminalApiAdapter.Bind(context, m_events);
+                    }
                     if (component is ILuaScriptApiProvider provider) {
                         provider.ContributeLuaApi(context);
                     }

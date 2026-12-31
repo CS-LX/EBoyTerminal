@@ -20,7 +20,7 @@ internal static class TerminalDeviceSides {
 }
 
 public enum TerminalDeviceCapability {
-    Inventory, Tank, Power, Electric, Fluid
+    Inventory, Tank, Power, Electric, Fluid, Machine
 }
 
 /// <summary>一次只读查询的结果。无需持有世界、方块实体或 Lua 对象。</summary>

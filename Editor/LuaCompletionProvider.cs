@@ -115,15 +115,19 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
     }
 
     string? PathEndingAt(List<Token> tokens, int end, Dictionary<string, string> aliases, bool allowCall = true) {
-        // 仅推断已登记的单参数调用，不执行代码或访问现场设备。
-        if (allowCall && end >= 3 && tokens[end].Text == ")" && tokens[end - 2].Text == "(" && IsName(tokens[end - 3].Text)) {
-            string? call = PathEndingAt(tokens, end - 3, aliases, allowCall: false);
+        // 仅推断已登记的无参和单参数调用，不执行代码或访问现场设备。
+        if (allowCall && end >= 2 && tokens[end].Text == ")") {
+            int open = tokens[end - 1].Text == "(" ? end - 1 : end - 2;
+            if (open < 1 || tokens[open].Text != "(" || !IsName(tokens[open - 1].Text)) return null;
+            string? call = PathEndingAt(tokens, open - 1, aliases, allowCall: false);
             if (call == null) return null;
             int dot = call.LastIndexOf('.');
             var symbol = catalog.Find(dot < 0 ? "" : call[..dot], call[(dot + 1)..]);
-            Type? result = symbol?.Method?.ReturnType;
+            if (symbol?.Method is not { } method || method.Parameters.Count != end - open - 1) return null;
+            Type result = method.ReturnType;
+            if (result == typeof(TerminalEvent)) return LuaCompletionCatalog.EventResult;
             return result == typeof(TerminalDeviceInfo) ? LuaCompletionCatalog.DeviceResult
-                : result == typeof(TerminalDeviceRef) ? LuaCompletionCatalog.Connection : null;
+                : result == typeof(TerminalDeviceRef) ? catalog.ConnectionPath(method.Parameters[0], tokens[open + 1].Text) : null;
         }
         if (end < 0 || !IsName(tokens[end].Text)) return null;
         int begin = end;
@@ -180,8 +184,9 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
             else if (IsName(tokens[right].Text)) {
                 int last = right;
                 while (last + 2 < tokens.Count && tokens[last + 1].Text == "." && IsName(tokens[last + 2].Text)) last += 2;
-                if (last + 3 < tokens.Count && tokens[last + 1].Text == "(" && tokens[last + 3].Text == ")") {
-                    last += 3;
+                if (last + 2 < tokens.Count && tokens[last + 1].Text == "("
+                    && (tokens[last + 2].Text == ")" || last + 3 < tokens.Count && tokens[last + 3].Text == ")")) {
+                    last += tokens[last + 2].Text == ")" ? 2 : 3;
                     while (last + 2 < tokens.Count && tokens[last + 1].Text == "." && IsName(tokens[last + 2].Text)) last += 2;
                 }
                 if (last + 1 == tokens.Count || tokens[last + 1].Text is not ("(" or "[" or ":" or ".")) {

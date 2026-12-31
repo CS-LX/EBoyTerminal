@@ -16,6 +16,18 @@
     }
   },
   "TerminalMethods": {
+    "event.watch": "Watch for device and inventory changes on this side. Timeout is in seconds. Zero disables timeouts.",
+    "event.unwatch": "Stop watching this side and discard its pending events.",
+    "event.poll": "Take the next event, or return nil immediately when the queue is empty.",
+    "tank.slots": "List one-based tank numbers for a role. Omit the role to include all tanks.",
+    "tank.fluid": "Read the fluid ID. Empty tanks return nil.",
+    "tank.volume": "Read the current fluid volume.",
+    "tank.capacity": "Read the total tank capacity.",
+    "tank.level": "Read the fraction of the tank filled, from 0 to 1.",
+    "machine.progress": "Read progress through the current operation from 0 to 1.",
+    "power.state": "Read power status: active, underpowered, overloaded or broken.",
+    "power.isActive": "Check for normal power. Read machine progress separately.",
+    "power.isFaulted": "Check for overload or damage. Low power alone returns false.",
     "inventory.slots": "List one-based slot numbers for this role. Omit the role to include every slot.",
     "inventory.item": "Read a slot's item ID. Empty slots return nil.",
     "inventory.count": "Count this item in the selected slots.",

@@ -24,6 +24,7 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
 
     static string TypeName(Type type) => type == typeof(TerminalDeviceInfo) ? "device?"
         : type == typeof(TerminalDeviceRef) ? "deviceRef"
+        : type == typeof(TerminalEvent) ? "event?"
         : type == typeof(TerminalDeviceInfo[]) ? "device[]"
         : type == typeof(int[]) ? "int[]" : type == typeof(int) ? "int"
         : type == typeof(bool) ? "boolean" : type == typeof(string) ? "string" : "number";
@@ -43,16 +44,19 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
 internal sealed class LuaCompletionCatalog {
     internal const string DeviceResult = "@device";
     internal const string Connection = "@connection";
+    internal const string EventResult = "@event";
     readonly Dictionary<string, Dictionary<string, LuaSymbol>> m_tables = new(StringComparer.Ordinal);
     readonly Dictionary<string, LuaSymbol> m_libraries = new(StringComparer.Ordinal);
 
     public IEnumerable<LuaSymbol> Libraries => m_libraries.Values;
 
-    public LuaCompletionCatalog(IReadOnlyDictionary<string, string[]>? registered = null) {
+    public LuaCompletionCatalog(IReadOnlyDictionary<string, string[]>? registered = null,
+        IEnumerable<TerminalDeviceInfo>? nearby = null) {
         Add("", new("terminal", LuaSymbolKind.Module));
         Add("", new("require", LuaSymbolKind.Function, ["module"]));
         Add("", new("print", LuaSymbolKind.Function, ["..."]));
         Add("", new("spawn", LuaSymbolKind.Function, ["fn"]));
+        foreach (string field in LuaTerminalApiAdapter.EventFieldNames) Add(EventResult, new(field, LuaSymbolKind.Value));
         foreach (string field in LuaTerminalApiAdapter.DeviceFieldNames) {
             Add(DeviceResult, new(field, LuaSymbolKind.Value));
             Add(Connection, new(field, LuaSymbolKind.Value));
@@ -75,10 +79,38 @@ internal sealed class LuaCompletionCatalog {
                 Add(path, LuaSymbol.FromMethod(method));
             }
         }
+        if (nearby == null) return;
+        foreach (var device in nearby) {
+            string path = $"{Connection}:{device.Side}";
+            foreach (var symbol in Members(Connection)) {
+                if (symbol.Kind == LuaSymbolKind.Module) {
+                    var capability = TerminalApiCatalog.Modules[symbol.Name].Capability;
+                    if (capability == null || !device.Capabilities.Contains(capability.Value)) continue;
+                    m_tables[$"{path}.{symbol.Name}"] = m_tables[$"{Connection}.{symbol.Name}"];
+                }
+                Add(path, symbol);
+            }
+        }
+    }
+
+    internal string ConnectionPath(TerminalApiParameter parameter, string argument) {
+        object? value = argument.Length >= 2 && argument[0] is '\'' or '"' && argument[^1] == argument[0]
+            ? argument[1..^1] : int.TryParse(argument, out int number) ? number : null;
+        if (parameter.Choices?.Resolve(value) is TerminalDeviceSide side) {
+            string path = $"{Connection}:{side}";
+            if (m_tables.ContainsKey(path)) return path;
+        }
+        return Connection;
     }
 
     public static LuaCompletionCatalog ForTerminal(ComponentLuaScriptHost host) {
-        LuaCompletionCatalog catalog = new(host.TerminalMembers);
+        // 打开编辑器时取一次只读快照。输入过程中不访问世界，未知方向保留通用候选。
+        TerminalDeviceInfo[]? nearby = null;
+        try {
+            nearby = host.Entity?.FindComponent<ComponentMoonTerminalDevices>(throwOnError: false)?.List();
+        }
+        catch (TerminalApiException) { /* 未通电或区块尚不可读 */ }
+        LuaCompletionCatalog catalog = new(host.TerminalMembers, nearby);
         string root = LuaScriptHost.ModuleRoot + "/";
         foreach (var asset in ContentManager.List(root + "lib")) {
             if (asset.ContentSuffix == ".lua" && LuaScriptHost.TryReadModuleAsset(asset.ContentPath, out string source)) {

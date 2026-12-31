@@ -45,25 +45,8 @@ internal sealed class TerminalInventory(TerminalDeviceRef device) {
     }
 
     readonly record struct InventoryView(IInventory Inventory, IInventoryProductionSlots? Roles) {
-        public IEnumerable<int> Indices(TerminalInventoryRole role) {
-            if (role == TerminalInventoryRole.All) return Enumerable.Range(0, Inventory.SlotsCount);
-            var kind = role switch {
-                TerminalInventoryRole.Input => ProductionSlotKind.Input,
-                TerminalInventoryRole.Output => ProductionSlotKind.Output,
-                TerminalInventoryRole.Consume => ProductionSlotKind.Consume,
-                _ => throw new TerminalApiException(TerminalApiError.InvalidArgument, "invalid slot role")
-            };
-            int[] indices = Roles?.GetSlotIndices(kind).Distinct().ToArray() ?? [];
-            if (indices.Length == 0) {
-                throw new TerminalApiException(TerminalApiError.DeviceRejected, $"inventory has no {role.ToString().ToLowerInvariant()} slots");
-            }
-            foreach (int index in indices) {
-                if (index < 0 || index >= Inventory.SlotsCount) {
-                    throw new TerminalApiException(TerminalApiError.InvalidTarget, "inventory slots unavailable");
-                }
-            }
-            return indices;
-        }
+        public IEnumerable<int> Indices(TerminalInventoryRole role) =>
+            TerminalSlots.Indices(Inventory.SlotsCount, role, Roles == null ? null : Roles.GetSlotIndices);
 
         public (int Count, int Space) Measure(string item, TerminalInventoryRole role, bool includeSpace) {
             int requested = InventoryItem.Resolve(item);

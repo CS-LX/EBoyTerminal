@@ -4,6 +4,7 @@ using Engine;
 using Game;
 using GameEntitySystem;
 using SCIENEW;
+using SCIENEW.ProductionIO;
 using SCIENEW.VoltNet;
 
 namespace EBoyTerminal;
@@ -31,7 +32,8 @@ public sealed class ComponentMoonTerminalDevices : Component {
         ?? throw new TerminalApiException(TerminalApiError.InvalidTarget, "no device on this side"));
 
     // 只在解析现场时使用，不向脚本暴露游戏对象。
-    internal readonly record struct Neighbor(TerminalDeviceInfo Info, Point3 Position, Entity? Entity, IInventory? Inventory);
+    internal readonly record struct Neighbor(TerminalDeviceInfo Info, Point3 Position, Entity? Entity,
+        IInventory? Inventory, ITank? Tank, ICraftingProgress? Machine, VoltElement? Power);
 
     internal Neighbor? Read(TerminalDeviceSide side) {
         if (!FindNeighbors().TryRead(side, out var device)) {
@@ -93,15 +95,22 @@ public sealed class ComponentMoonTerminalDevices : Component {
             }
             List<TerminalDeviceCapability> capabilities = [];
             var inventory = entity?.FindComponent<IInventory>(throwOnError: false);
+            var tank = entity?.FindComponent<ITank>(throwOnError: false);
+            var machine = entity?.FindComponent<ICraftingProgress>(throwOnError: false);
+            VoltElement? power = null;
             if (inventory != null) capabilities.Add(TerminalDeviceCapability.Inventory);
-            if (entity?.FindComponent<ITank>(throwOnError: false) != null) capabilities.Add(TerminalDeviceCapability.Tank);
-            if (provider is IVoltDevice) capabilities.Add(TerminalDeviceCapability.Power);
+            if (tank != null) capabilities.Add(TerminalDeviceCapability.Tank);
+            if (provider is IVoltDevice) {
+                capabilities.Add(TerminalDeviceCapability.Power);
+                power = Entities.Project.FindSubsystem<SubsystemVoltNet>(throwOnError: false)?.GetVoltElement(point);
+            }
             if (provider is IFluidTransferrerDevice) capabilities.Add(TerminalDeviceCapability.Fluid);
             if (provider is not (DeviceBlock or IElectricElementDevice) && capabilities.Count == 0) return true;
             if (provider is IElectricElementDevice or IElectricElementBlock) capabilities.Add(TerminalDeviceCapability.Electric);
+            if (machine != null) capabilities.Add(TerminalDeviceCapability.Machine);
             string id = block.GetCraftingId(value);
             if (string.IsNullOrWhiteSpace(id)) return false;
-            neighbor = new(new TerminalDeviceInfo(side, id, capabilities), point, entity, inventory);
+            neighbor = new(new TerminalDeviceInfo(side, id, capabilities), point, entity, inventory, tank, machine, power);
             return true;
         }
     }

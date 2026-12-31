@@ -6,6 +6,7 @@
 | [邻接设备示例](../Samples/nearby_devices.lua) | 列出六邻格设备、显示能力，检查右侧设备是否有物品库存 |
 | [库存查询示例](../Samples/inventory_check.lua) | 读取电炉进料槽，查看铁矿石数量、剩余空间和各槽物品标识 |
 | [电炉自动补料示例](../Samples/furnace_refill.lua) | 电炉缺料时给抓取机发脉冲，达到目标后停发。见[接线、参数和报警](共通API与自动化路线图.md#p23-电炉自动补料) |
+| [产线监控示例](../Samples/line_monitor.lua) | 监测电炉和储罐，查看库存、进度、供电和液位，处理掉线与重连。见[工业读数与事件](共通API与自动化路线图.md#p3-工业读数与事件) |
 | [策划案.md](策划案.md) | 模组玩法基调、定位与方向（大方向，非实现细案） |
 | [产线控制脚手架.md](产线控制脚手架.md) | 0.2.0 历史记录，含 OC/CC 对照与存档边界 |
 | [CodeBoxWidget实现指南.md](CodeBoxWidget实现指南.md) | 脚本编辑器控件重构：FCTB 架构蒸馏 + SC2 落地路径 |
@@ -52,6 +53,8 @@
 | `Components/ComponentMoonTerminalScreenProvider.cs` | 月之终端屏幕输出（`IScreenProviderComponent`，左上角绘字） |
 | `Components/ComponentMoonTerminalDevices.cs`、`Api/TerminalDeviceInfo.cs` | 六邻格只读发现与设备快照。见[查询约定](共通API与自动化路线图.md#p21-邻接设备发现) |
 | `Api/TerminalDeviceRef.cs`、`Api/TerminalInventory.cs`、`Api/InventoryItem.cs` | 连接身份、库存能力、物品标识与产线槽位。见[库存读取](共通API与自动化路线图.md#p22-库存读取) |
+| `Api/TerminalTank.cs`、`Api/TerminalMachine.cs`、`Api/TerminalPower.cs` | 设备引用上的流体槽、加工进度和供电状态 |
+| `Api/TerminalEventStream.cs` | 每个程序独立的邻格监听和有界通知队列。暂停、停止和重载由运行宿主管理 |
 | `Peripherals/` | 早期接口占位，邻接设备由共通 API 按位置查询 |
 | `Blocks/MoonTerminalBlock.cs` | 月之终端占位方块（箱子外观 + 铁块属性） |
 | `Widgets/CodeBoxWidget.cs` | 通用代码编辑框（行号、滚动、可选语法高亮） |
