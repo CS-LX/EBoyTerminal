@@ -70,6 +70,7 @@ namespace EBoyTerminal {
                 foreach (Component component in components) {
                     LuaTerminalApiAdapter.Bind(context, component);
                     if (component is ComponentMoonTerminalDevices devices) {
+                        LuaTerminalApiAdapter.Bind(context, new TerminalNetwork(devices));
                         m_events = new TerminalEventStream(devices);
                         LuaTerminalApiAdapter.Bind(context, m_events);
                     }

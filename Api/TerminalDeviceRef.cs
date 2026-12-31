@@ -10,10 +10,13 @@ public sealed class TerminalDeviceRef {
     readonly WeakReference<Entity>? m_entity;
     readonly WeakReference<VoltElement>? m_powerIdentity;
     readonly Point3 m_position;
+    readonly TerminalNetwork.Route? m_route;
     public TerminalDeviceInfo Info { get; }
 
-    internal TerminalDeviceRef(ComponentMoonTerminalDevices owner, ComponentMoonTerminalDevices.Neighbor neighbor) {
+    internal TerminalDeviceRef(ComponentMoonTerminalDevices owner, ComponentMoonTerminalDevices.Neighbor neighbor,
+        TerminalNetwork.Route? route = null) {
         m_owner = new(owner);
+        m_route = route;
         m_entity = neighbor.Entity == null ? null : new(neighbor.Entity);
         // 无实体的供电方块用电网单元区分同一位置的两次安装。
         if (m_entity == null && neighbor.Power != null) m_powerIdentity = new(neighbor.Power);
@@ -22,7 +25,9 @@ public sealed class TerminalDeviceRef {
     }
 
     internal ComponentMoonTerminalDevices.Neighbor Resolve() {
-        if (!m_owner.TryGetTarget(out var owner) || owner.Read(Info.Side) is not { } current || !Matches(current)) {
+        if (!m_owner.TryGetTarget(out var owner)
+            || (m_route == null ? owner.Read(Info.Side) : m_route.Read(owner, m_position, Info)) is not { } current
+            || !Matches(current)) {
             throw new TerminalApiException(TerminalApiError.InvalidTarget, "device disconnected or replaced");
         }
         return current;

@@ -9,7 +9,7 @@ using SCIENEW.VoltNet;
 
 namespace EBoyTerminal;
 
-/// <summary>按当前屏幕朝向读取紧邻的六格。只缓存类型契约，不保存邻格实体。</summary>
+/// <summary>邻接和数据线共用同一套现场检查。只缓存类型契约，不保存设备实体。</summary>
 public sealed class ComponentMoonTerminalDevices : Component {
     static readonly TerminalDeviceSide[] m_sides = Enum.GetValues<TerminalDeviceSide>();
     static readonly ConcurrentDictionary<Type, Type[]> m_requiredComponents = new();
@@ -46,7 +46,7 @@ public sealed class ComponentMoonTerminalDevices : Component {
     internal bool Has(TerminalDeviceSide side, TerminalDeviceCapability capability) =>
         Get(side)?.Capabilities.Contains(capability) == true;
 
-    Neighborhood FindNeighbors() {
+    internal Neighborhood FindNeighbors() {
         var terminal = Entity?.FindComponent<ComponentMoonTerminal>(throwOnError: false);
         if (terminal is { IsPowered: false }) {
             throw new TerminalApiException(TerminalApiError.DeviceRejected, "terminal is unpowered");
@@ -63,7 +63,7 @@ public sealed class ComponentMoonTerminalDevices : Component {
         return new(terrain, entities, block.Coordinates, MoonTerminalBlock.GetFacing(value));
     }
 
-    static bool TryReadCell(Terrain terrain, Point3 point, out int value) {
+    internal static bool TryReadCell(Terrain terrain, Point3 point, out int value) {
         value = 0;
         if (!terrain.IsCellValid(point)) return true;
         if (terrain.GetChunkAtCell(point) is not { State: >= TerrainChunkState.InvalidLight }) return false;
@@ -71,11 +71,13 @@ public sealed class ComponentMoonTerminalDevices : Component {
         return true;
     }
 
-    readonly record struct Neighborhood(Terrain Terrain, SubsystemBlockEntities Entities, Point3 Origin, int Facing) {
+    internal readonly record struct Neighborhood(Terrain Terrain, SubsystemBlockEntities Entities, Point3 Origin, int Facing) {
         // false 表示暂时无法确定，true + null 表示已确认没有设备。
-        public bool TryRead(TerminalDeviceSide side, out Neighbor? neighbor) {
+        public bool TryRead(TerminalDeviceSide side, out Neighbor? neighbor) =>
+            TryReadAt(Origin + CellFace.FaceToPoint3(side.Face(Facing)), side, null, out neighbor);
+
+        internal bool TryReadAt(Point3 point, TerminalDeviceSide side, string? address, out Neighbor? neighbor) {
             neighbor = null;
-            Point3 point = Origin + CellFace.FaceToPoint3(side.Face(Facing));
             if (!TryReadCell(Terrain, point, out int value)) return false;
             int contents = Game.Terrain.ExtractContents(value);
             if (contents == 0) return true;
@@ -110,7 +112,7 @@ public sealed class ComponentMoonTerminalDevices : Component {
             if (machine != null) capabilities.Add(TerminalDeviceCapability.Machine);
             string id = block.GetCraftingId(value);
             if (string.IsNullOrWhiteSpace(id)) return false;
-            neighbor = new(new TerminalDeviceInfo(side, id, capabilities), point, entity, inventory, tank, machine, power);
+            neighbor = new(new TerminalDeviceInfo(side, id, capabilities, address), point, entity, inventory, tank, machine, power);
             return true;
         }
     }

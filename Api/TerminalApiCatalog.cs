@@ -13,6 +13,7 @@ public static class TerminalApiCatalog {
             new("electric", typeof(ComponentMoonTerminalElectric),
                 TerminalApiChoices.FromEnum<ElectricConnectorDirection>(("back", ElectricConnectorDirection.In)), sides),
             new("device", typeof(ComponentMoonTerminalDevices), sides, TerminalApiChoices.FromEnum<TerminalDeviceCapability>()),
+            new("network", typeof(TerminalNetwork)),
             new("event", typeof(TerminalEventStream), sides),
             TerminalApiModule.ForCapability(TerminalDeviceCapability.Inventory, device => new TerminalInventory(device), roles),
             TerminalApiModule.ForCapability(TerminalDeviceCapability.Tank, device => new TerminalTank(device), roles),

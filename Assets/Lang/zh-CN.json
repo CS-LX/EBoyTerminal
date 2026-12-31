@@ -5,6 +5,16 @@
   "MoonTerminalBlock": {
     "0": "月之终端"
   },
+  "Blocks": {
+    "TerminalDataCableBlock:0": {
+      "DisplayName": "终端数据线",
+      "Description": "青色细线连接月之终端与设备适配器。沿六个方向铺设，可转弯、分支和穿行。"
+    },
+    "TerminalAdapterBlock:0": {
+      "DisplayName": "终端设备适配器",
+      "Description": "把底板贴在要监控的机器上，外侧插口接终端数据线。可用螺丝刀调整方向。"
+    }
+  },
   "ContentWidgets": {
     "MoonTerminalScriptDialog": {
       "1": "月之终端",
@@ -17,7 +27,9 @@
   },
   "IECraftingRecipes": {
     "Descriptions": {
-      "MoonTerminal": "将 TEDC、CRT 监视器与真值表集成，组装可编程月之终端。"
+      "MoonTerminal": "将 TEDC、CRT 监视器与真值表集成，组装可编程月之终端。",
+      "TerminalDataCable": "连接月之终端和设备适配器。数据线可以转弯和分支。",
+      "TerminalAdapter": "贴在要监控的机器上，用数据线连接月之终端。"
     }
   },
   "Components": {

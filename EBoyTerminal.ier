@@ -6,4 +6,14 @@
 		"ehghe"
 		"eeeee"
 	</Recipe>
+	<Recipe Result="TerminalDataCableBlock" ResultCount="8" RequiredHeatLevel="0" a="I-Rubber" b="I-CopperWire" Description="[TerminalDataCable]">
+		"aaa"
+		"bbb"
+		"aaa"
+	</Recipe>
+	<Recipe Result="TerminalAdapterBlock" ResultCount="2" RequiredHeatLevel="0" a="I-SteelPlate" b="terminaldatacable" c="I-AdvancedCircuit" d="I-CopperSheet" Description="[TerminalAdapter]">
+		"aaa"
+		"bcd"
+		"aaa"
+	</Recipe>
 </Recipes>

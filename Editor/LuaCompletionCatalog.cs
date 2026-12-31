@@ -44,11 +44,14 @@ internal sealed record LuaSymbol(string Name, LuaSymbolKind Kind, string[]? Argu
 internal sealed class LuaCompletionCatalog {
     internal const string DeviceResult = "@device";
     internal const string Connection = "@connection";
+    const string NetworkConnection = "@network";
     internal const string EventResult = "@event";
     readonly Dictionary<string, Dictionary<string, LuaSymbol>> m_tables = new(StringComparer.Ordinal);
     readonly Dictionary<string, LuaSymbol> m_libraries = new(StringComparer.Ordinal);
+    readonly List<LuaSymbol> m_addresses = [];
 
     public IEnumerable<LuaSymbol> Libraries => m_libraries.Values;
+    internal IEnumerable<LuaSymbol> Addresses => m_addresses;
 
     public LuaCompletionCatalog(IReadOnlyDictionary<string, string[]>? registered = null,
         IEnumerable<TerminalDeviceInfo>? nearby = null) {
@@ -79,13 +82,22 @@ internal sealed class LuaCompletionCatalog {
                 Add(path, LuaSymbol.FromMethod(method));
             }
         }
+        AddConnection(NetworkConnection, null, remote: true);
         if (nearby == null) return;
         foreach (var device in nearby) {
-            string path = $"{Connection}:{device.Side}";
+            if (device.Address is { } address) {
+                m_addresses.Add(new(address, LuaSymbolKind.Literal));
+                AddConnection($"{NetworkConnection}:{address}", device, remote: true);
+            }
+            else AddConnection($"{Connection}:{device.Side}", device, remote: false);
+        }
+
+        void AddConnection(string path, TerminalDeviceInfo? device, bool remote) {
+            if (remote) Add(path, new(LuaTerminalApiAdapter.AddressField, LuaSymbolKind.Value));
             foreach (var symbol in Members(Connection)) {
                 if (symbol.Kind == LuaSymbolKind.Module) {
                     var capability = TerminalApiCatalog.Modules[symbol.Name].Capability;
-                    if (capability == null || !device.Capabilities.Contains(capability.Value)) continue;
+                    if (capability == null || device != null && !device.Capabilities.Contains(capability.Value)) continue;
                     m_tables[$"{path}.{symbol.Name}"] = m_tables[$"{Connection}.{symbol.Name}"];
                 }
                 Add(path, symbol);
@@ -96,6 +108,10 @@ internal sealed class LuaCompletionCatalog {
     internal string ConnectionPath(TerminalApiParameter parameter, string argument) {
         object? value = argument.Length >= 2 && argument[0] is '\'' or '"' && argument[^1] == argument[0]
             ? argument[1..^1] : int.TryParse(argument, out int number) ? number : null;
+        if (parameter.Type == typeof(string)) {
+            string path = $"{NetworkConnection}:{value}";
+            return m_tables.ContainsKey(path) ? path : NetworkConnection;
+        }
         if (parameter.Choices?.Resolve(value) is TerminalDeviceSide side) {
             string path = $"{Connection}:{side}";
             if (m_tables.ContainsKey(path)) return path;
@@ -105,11 +121,14 @@ internal sealed class LuaCompletionCatalog {
 
     public static LuaCompletionCatalog ForTerminal(ComponentLuaScriptHost host) {
         // 打开编辑器时取一次只读快照。输入过程中不访问世界，未知方向保留通用候选。
-        TerminalDeviceInfo[]? nearby = null;
+        List<TerminalDeviceInfo> nearby = [];
         try {
-            nearby = host.Entity?.FindComponent<ComponentMoonTerminalDevices>(throwOnError: false)?.List();
+            if (host.Entity?.FindComponent<ComponentMoonTerminalDevices>(throwOnError: false) is { } devices) {
+                nearby.AddRange(devices.List());
+                nearby.AddRange(new TerminalNetwork(devices).List());
+            }
         }
-        catch (TerminalApiException) { /* 未通电或区块尚不可读 */ }
+        catch (TerminalApiException) { /* 未通电、区块不可读或网络过大时保留已取得的候选 */ }
         LuaCompletionCatalog catalog = new(host.TerminalMembers, nearby);
         string root = LuaScriptHost.ModuleRoot + "/";
         foreach (var asset in ContentManager.List(root + "lib")) {

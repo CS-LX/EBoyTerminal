@@ -13,6 +13,7 @@ internal static class LuaTerminalApiAdapter {
     };
 
     internal static IEnumerable<string> DeviceFieldNames => m_deviceFields.Keys;
+    internal const string AddressField = "address";
 
     static readonly Dictionary<string, Func<TerminalEvent, string?>> m_eventFields = new() {
         ["kind"] = message => message.Kind.ToString().ToLowerInvariant(),
@@ -91,6 +92,7 @@ internal static class LuaTerminalApiAdapter {
     static DynValue ToDevice(Script script, TerminalDeviceInfo device) {
         Table table = new(script);
         foreach (var (name, read) in m_deviceFields) table.Set(name, read(script, device));
+        if (device.Address != null) table.Set(AddressField, DynValue.NewString(device.Address));
         return DynValue.NewTable(table);
     }
 

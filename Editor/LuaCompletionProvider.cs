@@ -65,8 +65,12 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
             if (owner != null) candidates = catalog.Members(owner);
         }
         else if (call != null && first == previous + 1) {
+            bool isAddress = call.Method?.Id == "network.connect" && argument == 0;
             if (call.Name == "require" && argument == 0) {
                 candidates = catalog.Libraries;
+            }
+            else if (isAddress) {
+                candidates = catalog.Addresses;
             }
             else if (call.Method is { } method && argument < method.Parameters.Count
                 && method.Parameters[argument].Choices is { } options) {
@@ -77,7 +81,8 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
                 end++;
             }
             if (quoteStart >= 0) {
-                while (end < source.Length && (IsNameCharacter(source[end]) || source[end] == '.')) end++;
+                while (end < source.Length && (IsNameCharacter(source[end]) || source[end] == '.'
+                    || isAddress && source[end] is ',' or '-')) end++;
                 if (end < source.Length && source[end] == source[start]) end++;
             }
         }
@@ -118,12 +123,15 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
         // 仅推断已登记的无参和单参数调用，不执行代码或访问现场设备。
         if (allowCall && end >= 2 && tokens[end].Text == ")") {
             int open = tokens[end - 1].Text == "(" ? end - 1 : end - 2;
+            // net.connect(entry.address) 和 device.connect(entry.side) 都是一个动态参数。
+            while (open >= 2 && tokens[open].Text == "." && IsName(tokens[open - 1].Text)
+                && IsName(tokens[open + 1].Text)) open -= 2;
             if (open < 1 || tokens[open].Text != "(" || !IsName(tokens[open - 1].Text)) return null;
             string? call = PathEndingAt(tokens, open - 1, aliases, allowCall: false);
             if (call == null) return null;
             int dot = call.LastIndexOf('.');
             var symbol = catalog.Find(dot < 0 ? "" : call[..dot], call[(dot + 1)..]);
-            if (symbol?.Method is not { } method || method.Parameters.Count != end - open - 1) return null;
+            if (symbol?.Method is not { } method || method.Parameters.Count != (end == open + 1 ? 0 : 1)) return null;
             Type result = method.ReturnType;
             if (result == typeof(TerminalEvent)) return LuaCompletionCatalog.EventResult;
             return result == typeof(TerminalDeviceInfo) ? LuaCompletionCatalog.DeviceResult
@@ -182,12 +190,16 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
                 path = literal[1..^1];
             }
             else if (IsName(tokens[right].Text)) {
-                int last = right;
-                while (last + 2 < tokens.Count && tokens[last + 1].Text == "." && IsName(tokens[last + 2].Text)) last += 2;
-                if (last + 2 < tokens.Count && tokens[last + 1].Text == "("
-                    && (tokens[last + 2].Text == ")" || last + 3 < tokens.Count && tokens[last + 3].Text == ")")) {
-                    last += tokens[last + 2].Text == ")" ? 2 : 3;
-                    while (last + 2 < tokens.Count && tokens[last + 1].Text == "." && IsName(tokens[last + 2].Text)) last += 2;
+                int last = MemberEnd(tokens, right);
+                if (last + 2 < tokens.Count && tokens[last + 1].Text == "(") {
+                    int close = last + 2;
+                    if (tokens[close].Text != ")") {
+                        if (IsName(tokens[close].Text)) close = MemberEnd(tokens, close);
+                        close++;
+                    }
+                    if (close < tokens.Count && tokens[close].Text == ")") {
+                        last = MemberEnd(tokens, close);
+                    }
                 }
                 if (last + 1 == tokens.Count || tokens[last + 1].Text is not ("(" or "[" or ":" or ".")) {
                     path = PathEndingAt(tokens, last, aliases);
@@ -196,6 +208,11 @@ internal sealed class LuaCompletionProvider(LuaCompletionCatalog catalog) {
             aliases[name] = path ?? "";
         }
         return aliases;
+    }
+
+    static int MemberEnd(List<Token> tokens, int index) {
+        while (index + 2 < tokens.Count && tokens[index + 1].Text == "." && IsName(tokens[index + 2].Text)) index += 2;
+        return index;
     }
 
     static bool IsName(string text) => text.Length > 0 && (char.IsAsciiLetter(text[0]) || text[0] == '_');
